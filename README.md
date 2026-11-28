@@ -124,7 +124,7 @@ Email confirmation is controlled by the Supabase project's Auth settings. The ap
 
 ## Phase 2 Contract
 
-These interfaces are frozen at the end of Phase 1. Phase 2 implements them against Supabase without changing screen code. Propose any change in the team channel first.
+The `Profile`, `Spot`, `Comment`, route names, and `SpotRepository` contract are carried forward from Phase 1. Supabase access stays behind repositories and Provider state; auth and profile screens now call the auth provider for real account actions.
 
 **Models** (`lib/models/`)
 
@@ -155,7 +155,7 @@ These interfaces are frozen at the end of Phase 1. Phase 2 implements them again
 - Keep app-wide dependency setup in `lib/main.dart`, the single app shell in `lib/app/outspot_app.dart`, and feature-specific UI and behavior inside the relevant feature folder.
 - Use the shared models in `lib/models/`. Do not define competing feature-specific versions of `Spot`, `Profile`, or `Comment`.
 - Features should access spot data through `SpotRepository` and its shared provider rather than implementing their own data access.
-- `MockSpotRepository` and local fixtures support development. A future Supabase-backed implementation should implement the same repository contract so UI widgets do not depend on the storage implementation.
+- `MockSpotRepository` and local fixtures support preview and widget tests. `SupabaseSpotRepository` implements the same contract so widgets do not depend on the storage implementation.
 - Announce planned changes to `pubspec.yaml`, app startup, global routes, shared models, or shared theme in the team channel before editing those shared files. The integration coordinator owns these shared integration points.
 - Keep pull requests focused, identify the related issue, describe shared files changed, and include test evidence. Before a UI PR is reviewed, its owner, shared files changed, and test evidence must be visible in the PR.
 

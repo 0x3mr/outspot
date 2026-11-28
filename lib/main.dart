@@ -12,6 +12,7 @@ import 'data/repositories/mock_spot_repository.dart';
 import 'data/repositories/spot_provider.dart';
 import 'data/repositories/spot_repository.dart';
 import 'data/repositories/supabase_auth_repository.dart';
+import 'data/repositories/supabase_spot_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,7 +44,9 @@ Future<void> main() async {
   final AuthRepository authRepository = client == null
       ? MockAuthRepository()
       : SupabaseAuthRepository(client);
-  final SpotRepository spotRepository = MockSpotRepository();
+  final SpotRepository spotRepository = client == null
+      ? MockSpotRepository()
+      : SupabaseSpotRepository(client);
 
   runApp(
     MultiProvider(
