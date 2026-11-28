@@ -1,0 +1,28 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'auth_repository.dart';
+
+class AuthErrorMessages {
+  AuthErrorMessages._();
+
+  static String forError(Object error) {
+    if (error is UsernameTakenException ||
+        error is PostgrestException && error.code == '23505') {
+      return 'That username is already in use. Choose another one.';
+    }
+    if (error is AuthException) {
+      return switch (error.code) {
+        'invalid_credentials' => 'Email or password is incorrect.',
+        'email_not_confirmed' => 'Confirm your email address, then sign in.',
+        'user_already_exists' || 'email_exists' =>
+          'An account already uses this email. Sign in instead.',
+        'weak_password' => 'Choose a stronger password and try again.',
+        'over_email_send_rate_limit' =>
+          'Too many attempts. Wait a little, then try again.',
+        _ =>
+          'Authentication could not be completed. Check your connection and try again.',
+      };
+    }
+    return 'The request could not be completed. Check your connection and try again.';
+  }
+}

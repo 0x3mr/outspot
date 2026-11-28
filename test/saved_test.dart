@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outspot/app/outspot_app.dart';
 import 'package:outspot/core/navigation/app_router.dart';
+import 'package:outspot/data/repositories/auth_provider.dart';
+import 'package:outspot/data/repositories/auth_repository.dart';
+import 'package:outspot/data/repositories/mock_auth_repository.dart';
 import 'package:outspot/data/repositories/mock_spot_repository.dart';
 import 'package:outspot/data/repositories/spot_provider.dart';
 import 'package:outspot/data/repositories/spot_repository.dart';
@@ -102,14 +105,19 @@ class _FlakyRepository extends MockSpotRepository {
   }
 }
 
-Widget _withProviders(SpotRepository repository, Widget child) =>
-    Provider<SpotRepository>.value(
-      value: repository,
-      child: ChangeNotifierProvider(
-        create: (context) => SpotProvider(context.read<SpotRepository>()),
-        child: child,
-      ),
-    );
+Widget _withProviders(SpotRepository repository, Widget child) => MultiProvider(
+  providers: [
+    Provider<SpotRepository>.value(value: repository),
+    ChangeNotifierProvider(
+      create: (context) => SpotProvider(context.read<SpotRepository>()),
+    ),
+    Provider<AuthRepository>(create: (_) => MockAuthRepository()),
+    ChangeNotifierProvider(
+      create: (context) => AuthProvider(context.read<AuthRepository>()),
+    ),
+  ],
+  child: child,
+);
 
 Widget _savedApp(SpotRepository repository) => _withProviders(
   repository,

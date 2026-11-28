@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/navigation/app_routes.dart';
+import '../../../core/widgets/app_state_widgets.dart';
 import '../../../data/fixtures/sample_data.dart';
+import '../../../data/repositories/auth_provider.dart';
+import '../../../data/repositories/auth_error_messages.dart';
 import '../../../data/repositories/spot_provider.dart';
 import '../../../models/profile.dart';
 import '../../navigation/main_navigation_shell.dart';
@@ -16,9 +19,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // The signed-in profile is mocked until auth lands in P2-02.
-  Profile _profile = sampleProfile;
-
   @override
   void initState() {
     super.initState();
@@ -32,14 +32,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<SpotProvider>();
+    final auth = context.watch<AuthProvider>();
+    final canEditProfile = auth.canPerformProtectedActions;
+    if (auth.hasSession && auth.profile == null) {
+      return Scaffold(
+        body: auth.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : AppErrorState(
+                message:
+                    auth.error ??
+                    'Your profile could not be loaded. Try again.',
+                onRetry: auth.loadCurrentProfile,
+              ),
+      );
+    }
+    final profile = auth.profile ?? sampleProfile;
     return ProfileView(
-      profile: _profile,
+      profile: profile,
       spots: [
         for (final spot in provider.spots)
-          if (spot.author.id == _profile.id) spot,
+          if (spot.author.id == profile.id) spot,
       ],
       isLoadingSpots: provider.isLoading,
-      onEditProfile: _editProfile,
+      onEditProfile: canEditProfile ? _editProfile : null,
+      onSignOut: auth.hasSession ? _signOut : null,
       onOpenSpot: (spot) =>
           Navigator.pushNamed(context, AppRoutes.spotDetail, arguments: spot),
       onCreateSpot: () => Navigator.pushNamed(context, AppRoutes.createSpot),
@@ -61,12 +77,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final result = await Navigator.pushNamed(
       context,
       AppRoutes.editProfile,
-      arguments: _profile,
+      arguments: context.read<AuthProvider>().profile ?? sampleProfile,
     );
     if (!mounted || result is! Profile) return;
-    setState(() => _profile = result);
+    try {
+      await context.read<AuthProvider>().updateProfile(result);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not update profile. ${AuthErrorMessages.forError(error)}',
+            ),
+          ),
+        );
+      return;
+    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('Profile updated')));
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await context.read<AuthProvider>().signOut();
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (_) => false);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not sign out. ${AuthErrorMessages.forError(error)}',
+            ),
+          ),
+        );
+    }
   }
 }

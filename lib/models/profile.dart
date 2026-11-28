@@ -14,4 +14,24 @@ class Profile {
   final String? avatarUrl;
   final String? bio;
   final DateTime? joinedAt;
+
+  factory Profile.fromMap(Map<String, dynamic> map) => Profile(
+    id: map['id'] as String,
+    username: map['username'] as String,
+    displayName: map['display_name'] as String?,
+    avatarUrl: map['avatar_url'] as String?,
+    bio: map['bio'] as String?,
+    joinedAt: map['joined_at'] == null
+        ? null
+        : DateTime.parse(map['joined_at'] as String).toUtc(),
+  );
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'username': username,
+    'display_name': displayName,
+    'avatar_url': avatarUrl,
+    'bio': bio,
+    'joined_at': joinedAt?.toUtc().toIso8601String(),
+  };
 }
