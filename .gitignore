@@ -52,6 +52,7 @@ app.*.map.json
 .env.*
 !.env.example
 !.env.template
+supabase_config.json
 
 # Local signing credentials
 *.jks
