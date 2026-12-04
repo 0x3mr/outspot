@@ -11,7 +11,7 @@
 .svn/
 .swiftpm/
 migrate_working_dir/
-
+.kotlin/
 # IntelliJ related
 *.iml
 *.ipr
@@ -52,6 +52,7 @@ app.*.map.json
 .env.*
 !.env.example
 !.env.template
+supabase_config.json
 
 # Local signing credentials
 *.jks

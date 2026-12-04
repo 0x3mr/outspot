@@ -11,6 +11,7 @@ import '../../features/shared/feature_placeholder_screen.dart';
 import '../../features/spot_detail/widgets/spot_detail_view.dart';
 import '../../models/profile.dart';
 import '../../models/spot.dart';
+import 'protected_route.dart';
 import 'app_routes.dart';
 
 class AppRouter {
@@ -23,17 +24,25 @@ class AppRouter {
       AppRoutes.register => const RegisterScreen(),
       AppRoutes.feed => const MainNavigationShell(),
       AppRoutes.explore => const MainNavigationShell(initialIndex: 1),
-      AppRoutes.createSpot => const CreateSpotLocationScreen(),
-      AppRoutes.createSpotDetails => const CreateSpotDetailsScreen(),
+      AppRoutes.createSpot => const ProtectedRoute(
+        child: CreateSpotLocationScreen(),
+      ),
+      AppRoutes.createSpotDetails => const ProtectedRoute(
+        child: CreateSpotDetailsScreen(),
+      ),
       AppRoutes.createSpotReview
           when settings.arguments is CreateSpotReviewArgs =>
-        CreateSpotReviewScreen(
-          args: settings.arguments! as CreateSpotReviewArgs,
+        ProtectedRoute(
+          child: CreateSpotReviewScreen(
+            args: settings.arguments! as CreateSpotReviewArgs,
+          ),
         ),
       AppRoutes.saved => const MainNavigationShell(initialIndex: 2),
       AppRoutes.profile => const MainNavigationShell(initialIndex: 3),
       AppRoutes.editProfile when settings.arguments is Profile =>
-        EditProfileScreen(profile: settings.arguments! as Profile),
+        ProtectedRoute(
+          child: EditProfileScreen(profile: settings.arguments! as Profile),
+        ),
       AppRoutes.spotDetail when settings.arguments is Spot => SpotDetailPage(
         spot: settings.arguments! as Spot,
       ),

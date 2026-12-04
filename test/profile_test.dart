@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outspot/core/navigation/app_router.dart';
+import 'package:outspot/data/repositories/auth_provider.dart';
+import 'package:outspot/data/repositories/auth_repository.dart';
+import 'package:outspot/data/repositories/mock_auth_repository.dart';
 import 'package:outspot/data/repositories/mock_spot_repository.dart';
 import 'package:outspot/data/repositories/spot_provider.dart';
 import 'package:outspot/data/repositories/spot_repository.dart';
@@ -172,14 +175,20 @@ Future<void> _openEditProfile(WidgetTester tester) async {
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    Provider<SpotRepository>(
-      create: (_) => MockSpotRepository(),
-      child: ChangeNotifierProvider(
-        create: (context) => SpotProvider(context.read<SpotRepository>()),
-        child: const MaterialApp(
-          onGenerateRoute: AppRouter.onGenerateRoute,
-          home: Scaffold(body: ProfileScreen()),
+    MultiProvider(
+      providers: [
+        Provider<SpotRepository>(create: (_) => MockSpotRepository()),
+        ChangeNotifierProvider(
+          create: (context) => SpotProvider(context.read<SpotRepository>()),
         ),
+        Provider<AuthRepository>(create: (_) => MockAuthRepository()),
+        ChangeNotifierProvider(
+          create: (context) => AuthProvider(context.read<AuthRepository>()),
+        ),
+      ],
+      child: const MaterialApp(
+        onGenerateRoute: AppRouter.onGenerateRoute,
+        home: Scaffold(body: ProfileScreen()),
       ),
     ),
   );

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outspot/app/outspot_app.dart';
+import 'package:outspot/data/repositories/auth_provider.dart';
+import 'package:outspot/data/repositories/auth_repository.dart';
+import 'package:outspot/data/repositories/mock_auth_repository.dart';
 import 'package:outspot/core/navigation/app_routes.dart';
 import 'package:outspot/data/repositories/mock_spot_repository.dart';
 import 'package:outspot/data/repositories/spot_provider.dart';
@@ -303,12 +306,18 @@ void main() {
   });
 }
 
-Widget _testApp() => Provider<SpotRepository>(
-  create: (_) => MockSpotRepository(),
-  child: ChangeNotifierProvider(
-    create: (context) => SpotProvider(context.read<SpotRepository>()),
-    child: const OutspotApp(),
-  ),
+Widget _testApp() => MultiProvider(
+  providers: [
+    Provider<SpotRepository>(create: (_) => MockSpotRepository()),
+    ChangeNotifierProvider(
+      create: (context) => SpotProvider(context.read<SpotRepository>()),
+    ),
+    Provider<AuthRepository>(create: (_) => MockAuthRepository()),
+    ChangeNotifierProvider(
+      create: (context) => AuthProvider(context.read<AuthRepository>()),
+    ),
+  ],
+  child: const OutspotApp(),
 );
 
 const _routeTestProfile = Profile(

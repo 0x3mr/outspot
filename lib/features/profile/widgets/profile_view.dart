@@ -21,6 +21,7 @@ class ProfileView extends StatelessWidget {
     this.onOpenSpot,
     this.onCreateSpot,
     this.onOpenSaved,
+    this.onSignOut,
   });
 
   final Profile profile;
@@ -30,6 +31,7 @@ class ProfileView extends StatelessWidget {
   final ValueChanged<Spot>? onOpenSpot;
   final VoidCallback? onCreateSpot;
   final VoidCallback? onOpenSaved;
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -100,14 +102,23 @@ class ProfileView extends StatelessWidget {
                 likesReceived: likesReceived,
               ),
               const SizedBox(height: AppSpacing.md),
-              AppButton(
-                label: 'Edit profile',
-                style: AppButtonStyle.secondary,
-                onPressed: onEditProfile,
-              ),
+              if (onEditProfile != null)
+                AppButton(
+                  label: 'Edit profile',
+                  style: AppButtonStyle.secondary,
+                  onPressed: onEditProfile,
+                ),
               if (onOpenSaved != null) ...[
                 const SizedBox(height: AppSpacing.sm),
                 _SavedPlacesLink(onTap: onOpenSaved!),
+              ],
+              if (onSignOut != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                TextButton.icon(
+                  onPressed: onSignOut,
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Sign out'),
+                ),
               ],
             ],
           ),

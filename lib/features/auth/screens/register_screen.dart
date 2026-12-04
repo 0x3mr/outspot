@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/navigation/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_page_padding.dart';
 import '../../../core/widgets/app_state_widgets.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../data/repositories/auth_provider.dart';
+import '../../../data/repositories/auth_error_messages.dart';
+import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/mock_auth_repository.dart';
 import '../auth_validators.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -12,7 +17,7 @@ class RegisterScreen extends StatefulWidget {
 
   final bool isRegistering;
 
-  // Stands in for the auth request until Supabase auth lands in P2-02.1.
+  // Keep the preview mode's request feedback visible in the UI.
   static const mockSubmitDelay = Duration(milliseconds: 600);
 
   @override
@@ -21,7 +26,11 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   late bool _isRegistering = widget.isRegistering;
   bool _obscurePassword = true;
   bool _isSubmitting = false;
@@ -29,6 +38,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void dispose() {
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    _nameController.dispose();
+    _usernameController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
@@ -50,15 +63,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   if (_isRegistering) ...[
-                    const AppTextField(
+                    AppTextField(
                       label: 'Name',
+                      controller: _nameController,
                       textInputAction: TextInputAction.next,
                       autofillHints: [AutofillHints.name],
                       validator: AuthValidators.name,
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    const AppTextField(
+                    AppTextField(
                       label: 'Username',
+                      controller: _usernameController,
                       hintText: 'Shown on your public profile',
                       textInputAction: TextInputAction.next,
                       autofillHints: [AutofillHints.newUsername],
@@ -66,8 +81,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                   ],
-                  const AppTextField(
+                  AppTextField(
                     label: 'Email',
+                    controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
                     autofillHints: [AutofillHints.email],
@@ -111,6 +127,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: AppSpacing.md),
                     AppTextField(
                       label: 'Confirm password',
+                      controller: _confirmPasswordController,
                       obscureText: _obscurePassword,
                       textInputAction: TextInputAction.done,
                       validator: (value) => AuthValidators.confirmPassword(
@@ -147,17 +164,47 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _isRegistering = !_isRegistering;
     _formKey.currentState?.reset();
     _passwordController.clear();
+    _confirmPasswordController.clear();
   });
 
   Future<void> _submit() async {
     if (_isSubmitting || !_formKey.currentState!.validate()) return;
     setState(() => _isSubmitting = true);
-    await Future<void>.delayed(RegisterScreen.mockSubmitDelay);
-    if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      AppRoutes.feed,
-      (route) => false,
-    );
+    try {
+      final auth = context.read<AuthProvider>();
+      final repository = context.read<AuthRepository>();
+      if (repository is MockAuthRepository) {
+        await Future<void>.delayed(RegisterScreen.mockSubmitDelay);
+      }
+      if (_isRegistering) {
+        final result = await auth.signUp(
+          displayName: _nameController.text,
+          username: _usernameController.text,
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
+        if (result.emailConfirmationRequired) {
+          _showMessage(
+            'Check your email to confirm your account, then sign in.',
+          );
+          return;
+        }
+      } else {
+        await auth.signIn(
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
+      }
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, AppRoutes.feed, (_) => false);
+    } catch (error) {
+      if (mounted) _showMessage(AuthErrorMessages.forError(error));
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
+
+  void _showMessage(String message) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
 }

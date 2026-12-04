@@ -10,6 +10,24 @@ final sampleProfile = Profile(
   joinedAt: DateTime.utc(2025, 12, 14),
 );
 
+final sampleProfiles = <Profile>[
+  sampleProfile,
+  Profile(
+    id: 'profile-2',
+    username: 'noor_in_cairo',
+    displayName: 'Noor Hassan',
+    bio: 'Bookshops, breakfast, and little corners of the city.',
+    joinedAt: DateTime.utc(2025, 11, 8),
+  ),
+  Profile(
+    id: 'profile-3',
+    username: 'karim.outdoors',
+    displayName: 'Karim Adel',
+    bio: 'Finding green spaces and good coffee around Cairo.',
+    joinedAt: DateTime.utc(2025, 10, 21),
+  ),
+];
+
 final sampleSpots = <Spot>[
   Spot(
     id: 'spot-1',
@@ -48,9 +66,46 @@ final sampleSpots = <Spot>[
     likeCount: 128,
     createdAt: DateTime.utc(2026, 1, 1),
   ),
+  Spot(
+    id: 'spot-4',
+    author: sampleProfiles[1],
+    caption: 'Slow mornings, warm bread, and a table by the window.',
+    placeName: 'Zamalek Bakery',
+    latitude: 30.0615,
+    longitude: 31.2197,
+    tags: ['breakfast', 'bakery', 'cozy'],
+    budgetLabel: r'$$',
+    likeCount: 36,
+    createdAt: DateTime.utc(2025, 12, 30),
+  ),
+  Spot(
+    id: 'spot-5',
+    author: sampleProfiles[2],
+    caption: 'A leafy path that makes the city feel far away for a while.',
+    placeName: 'Al-Azhar Park',
+    latitude: 30.0408,
+    longitude: 31.2644,
+    tags: ['outdoors', 'views', 'walk'],
+    budgetLabel: r'$$',
+    likeCount: 57,
+    createdAt: DateTime.utc(2025, 12, 28),
+  ),
+  Spot(
+    id: 'spot-6',
+    author: sampleProfiles[1],
+    caption:
+        'A calm corner for browsing, reading, and escaping the afternoon heat.',
+    placeName: 'Townhouse Bookshop',
+    latitude: 30.0561,
+    longitude: 31.2394,
+    tags: ['books', 'quiet', 'indoors'],
+    budgetLabel: 'Free',
+    likeCount: 19,
+    createdAt: DateTime.utc(2025, 12, 25),
+  ),
 ];
 
-const sampleSavedSpotIds = {'spot-2', 'spot-3'};
+const sampleSavedSpotIds = {'spot-2', 'spot-3', 'spot-5'};
 
 final sampleComments = <Comment>[
   Comment(
@@ -59,5 +114,26 @@ final sampleComments = <Comment>[
     author: sampleProfile,
     text: 'Adding this to my list!',
     createdAt: DateTime.utc(2026, 1, 3),
+  ),
+  Comment(
+    id: 'comment-2',
+    spotId: 'spot-3',
+    author: sampleProfiles[1],
+    text: 'The sunset from here is beautiful.',
+    createdAt: DateTime.utc(2026, 1, 2),
+  ),
+  Comment(
+    id: 'comment-3',
+    spotId: 'spot-5',
+    author: sampleProfiles[2],
+    text: 'Go near golden hour for the best light.',
+    createdAt: DateTime.utc(2025, 12, 29),
+  ),
+  Comment(
+    id: 'comment-4',
+    spotId: 'spot-4',
+    author: sampleProfile,
+    text: 'Adding this to my weekend list!',
+    createdAt: DateTime.utc(2025, 12, 31),
   ),
 ];

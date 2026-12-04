@@ -39,8 +39,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final spots = List<Spot>.from(sampleSpots)
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final spots = (List<Spot>.from(
+      sampleSpots,
+    )..sort((a, b) => b.createdAt.compareTo(a.createdAt))).take(3).toList();
 
     await tester.pumpWidget(
       MaterialApp(

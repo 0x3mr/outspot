@@ -26,11 +26,19 @@ flutter pub get
 
 ## Run
 
-Start an Android emulator or connect an Android device:
+For local UI work without a Supabase project, explicitly enable the sample-data preview:
 
 ```bash
-flutter run
+flutter run --dart-define=OUTSPOT_PREVIEW=true
 ```
+
+For the Supabase app, copy `supabase_config.example.json` to the ignored `supabase_config.json`, fill in the project URL and publishable key, then run:
+
+```bash
+flutter run --dart-define-from-file=supabase_config.json
+```
+
+Without valid configuration or the explicit preview flag, Outspot opens a setup screen with the missing configuration explained.
 
 To target a specific connected device:
 
@@ -68,7 +76,7 @@ The main shell preserves Feed, Explore, Saved, and Profile tab state while switc
 
 Repository-backed screens should handle loading, empty, error, and data states with `AppLoadingIndicator`, `AppEmptyState`, and `AppErrorState`. Forms should use `AppTextField` validation and `AppSubmitButton` for disabled/submitting feedback. Feed and Saved exercise these states with the mock repository.
 
-Shared controls live in `lib/core/widgets/`: `AppButton`, `AppTextField`, `AppTagChip`, `SpotCardShell`, page padding, and common state widgets. `AppTheme` and `AppSpacing` are the source for shared type, color, and spacing decisions. Feature screens live in their respective `lib/features/<feature>/screens/` folders. These are Phase 1 mock screens, not live authentication, map, image upload, or publishing behavior.
+Shared controls live in `lib/core/widgets/`: `AppButton`, `AppTextField`, `AppTagChip`, `SpotCardShell`, page padding, and common state widgets. `AppTheme` and `AppSpacing` are the source for shared type, color, and spacing decisions. Feature screens live in their respective `lib/features/<feature>/screens/` folders. The map and create flow remain previews. Authentication and spot data use Supabase when configured; without credentials, the app uses in-memory preview repositories.
 
 ## Phase 1 Screens
 
@@ -88,18 +96,35 @@ Shared controls live in `lib/core/widgets/`: `AppButton`, `AppTextField`, `AppTa
 4. Tap **+**, confirm the pinned location, fill in the details, pick tags and a budget, and preview the spot.
 5. On **Profile**, edit the display name and save, then open **Saved places**.
 
-### Phase 1 placeholders
+### Phase 1 preview behavior
 
-Everything runs on local mock data; nothing is persisted between launches.
+In explicit preview mode, the app uses in-memory preview data. Preview accounts and profile changes are not persisted. The map, photo selection, and publishing flow remain local previews; likes, saves, and comments are not yet connected to their screens.
 
-- Sign in and registration validate input, then open the feed without creating a session. The Profile tab always shows the sample user.
-- Profile edits live only in memory and do not change author names on existing spots. Avatar upload shows a "Phase 2" notice.
-- Like, Save, Comment, and Share buttons on the spot detail show placeholder notices; card bookmark icons are decorative. The Saved list is seeded from `sampleSavedSpotIds`.
-- Photo selection, map tiles, and publishing are local previews. Publishing does not add the spot to the feed.
+## Supabase setup
+
+1. Install the [Supabase CLI](https://supabase.com/docs/guides/cli) and create a Supabase project.
+2. Link this repository to the project and apply the checked-in database migration:
+
+   ```bash
+   supabase link --project-ref <project-ref>
+   supabase db push
+   ```
+
+3. Copy `supabase_config.example.json` to the ignored `supabase_config.json`, then enter the project URL and **publishable** key from the Supabase Connect panel. Run the app with:
+
+   ```bash
+   flutter run --dart-define-from-file=supabase_config.json
+   ```
+
+The app uses only the client-safe publishable key. Never put a secret or service-role key in Flutter code or build arguments. The migration creates profiles, spots, likes, saves, comments, row-level security policies, and the `spot-images` and `avatars` buckets. It does not create a Supabase project or store project credentials.
+
+The Supabase Free plan currently includes two active projects, 500 MB database size per project, 1 GB file storage, 5 GB egress, and 50,000 monthly active users. Free projects may pause after a week of low activity. These quotas are enough for the course prototype; no paid add-ons are selected. Recheck limits before relying on the service for production because plan terms can change. See [Supabase billing](https://supabase.com/docs/guides/platform/billing-on-supabase), [pricing](https://supabase.com/pricing), and [project pausing](https://supabase.com/docs/guides/platform/free-project-pausing).
+
+Email confirmation is controlled by the Supabase project's Auth settings. The app returns confirmation links to `com.example.outspot://login-callback`. Add that URL to the project's Auth redirect allow list; Android is configured to open it. The application ID and redirect scheme are still the starter project's `com.example.outspot` and should be changed together before release.
 
 ## Phase 2 Contract
 
-These interfaces are frozen at the end of Phase 1. Phase 2 implements them against Supabase without changing screen code. Propose any change in the team channel first.
+The `Profile`, `Spot`, `Comment`, route names, and `SpotRepository` contract are carried forward from Phase 1. Supabase access stays behind repositories and Provider state; auth and profile screens now call the auth provider for real account actions.
 
 **Models** (`lib/models/`)
 
@@ -130,7 +155,7 @@ These interfaces are frozen at the end of Phase 1. Phase 2 implements them again
 - Keep app-wide dependency setup in `lib/main.dart`, the single app shell in `lib/app/outspot_app.dart`, and feature-specific UI and behavior inside the relevant feature folder.
 - Use the shared models in `lib/models/`. Do not define competing feature-specific versions of `Spot`, `Profile`, or `Comment`.
 - Features should access spot data through `SpotRepository` and its shared provider rather than implementing their own data access.
-- `MockSpotRepository` and local fixtures support development. A future Supabase-backed implementation should implement the same repository contract so UI widgets do not depend on the storage implementation.
+- `MockSpotRepository` and local fixtures support preview and widget tests. `SupabaseSpotRepository` implements the same contract so widgets do not depend on the storage implementation.
 - Announce planned changes to `pubspec.yaml`, app startup, global routes, shared models, or shared theme in the team channel before editing those shared files. The integration coordinator owns these shared integration points.
 - Keep pull requests focused, identify the related issue, describe shared files changed, and include test evidence. Before a UI PR is reviewed, its owner, shared files changed, and test evidence must be visible in the PR.
 

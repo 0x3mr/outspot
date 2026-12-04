@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outspot/core/navigation/app_routes.dart';
+import 'package:outspot/data/repositories/auth_provider.dart';
+import 'package:outspot/data/repositories/auth_repository.dart';
+import 'package:outspot/data/repositories/mock_auth_repository.dart';
 import 'package:outspot/features/auth/auth_validators.dart';
 import 'package:outspot/features/auth/screens/register_screen.dart';
+import 'package:provider/provider.dart';
 
 void main() {
   group('AuthValidators', () {
@@ -193,19 +197,27 @@ void main() {
 }
 
 Widget _authApp({bool isRegistering = true, VoidCallback? onFeedOpened}) =>
-    MaterialApp(
-      onGenerateInitialRoutes: (_) => [
-        MaterialPageRoute<void>(
-          builder: (_) => RegisterScreen(isRegistering: isRegistering),
+    MultiProvider(
+      providers: [
+        Provider<AuthRepository>(create: (_) => MockAuthRepository()),
+        ChangeNotifierProvider(
+          create: (context) => AuthProvider(context.read<AuthRepository>()),
         ),
       ],
-      onGenerateRoute: (settings) {
-        if (settings.name == AppRoutes.feed) onFeedOpened?.call();
-        return MaterialPageRoute<void>(
-          settings: settings,
-          builder: (_) => const Scaffold(body: Text('Feed stub')),
-        );
-      },
+      child: MaterialApp(
+        onGenerateInitialRoutes: (_) => [
+          MaterialPageRoute<void>(
+            builder: (_) => RegisterScreen(isRegistering: isRegistering),
+          ),
+        ],
+        onGenerateRoute: (settings) {
+          if (settings.name == AppRoutes.feed) onFeedOpened?.call();
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const Scaffold(body: Text('Feed stub')),
+          );
+        },
+      ),
     );
 
 Finder _field(String label) => find.widgetWithText(TextFormField, label);
