@@ -114,29 +114,6 @@ class _SpotDetailViewState extends State<SpotDetailView> {
     }
   }
 
-  Future<void> _loadCommentsOnly() async {
-    final repo = _repository;
-    if (repo == null) return;
-    setState(() {
-      _isLoadingComments = true;
-      _commentsError = null;
-    });
-    try {
-      final comments = await repo.listComments(_spot.id);
-      if (!mounted) return;
-      setState(() {
-        _comments = comments;
-        _isLoadingComments = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _commentsError = 'Could not load comments. Please try again.';
-        _isLoadingComments = false;
-      });
-    }
-  }
-
   bool _requireSignedIn() {
     final auth = _maybeRead<AuthProvider>(context);
     if (auth != null && !auth.canPerformProtectedActions) {
@@ -832,7 +809,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (_commentsError != null)
-          AppErrorState(message: _commentsError!, onRetry: _loadCommentsOnly)
+          AppErrorState(message: _commentsError!, onRetry: _loadDetailState)
         else if (_comments.isEmpty)
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
