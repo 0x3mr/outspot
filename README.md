@@ -70,13 +70,13 @@ flutter run -d <device-id>
 - `test/` — automated unit, widget, and application tests.
 - `docs/` — project concept and milestone plan (`phase-1-concept.md`) and app screenshots.
 
-`OutspotApp` is the only app shell; register named screens in `AppRoutes` and resolve them in `AppRouter`. Login and registration routes sit outside the main shell. The local preview offers entry into Feed, Explore, Create, Saved, and Profile without a backend session. Create begins at location selection and proceeds to a validated details form; the map and publish step are local UI previews.
+`OutspotApp` is the only app shell; register named screens in `AppRoutes` and resolve them in `AppRouter`. Login and registration routes sit outside the main shell. The local preview offers entry into Feed, Explore, Create, Saved, and Profile without a backend session. Create begins at location selection on the map (move the pin or center on the current location), continues to a validated details form with a camera or gallery photo, tags, and a budget, and ends at a review step that uploads the photo and publishes the spot.
 
 The main shell preserves Feed, Explore, Saved, and Profile tab state while switching destinations. Its centered Create action pushes the location-first flow, so Back returns to the prior tab. Spot cards open the matching detail route.
 
 Repository-backed screens should handle loading, empty, error, and data states with `AppLoadingIndicator`, `AppEmptyState`, and `AppErrorState`. Forms should use `AppTextField` validation and `AppSubmitButton` for disabled/submitting feedback. Feed and Saved exercise these states with the mock repository.
 
-Shared controls live in `lib/core/widgets/`: `AppButton`, `AppTextField`, `AppTagChip`, `SpotCardShell`, page padding, and common state widgets. `AppTheme` and `AppSpacing` are the source for shared type, color, and spacing decisions. Feature screens live in their respective `lib/features/<feature>/screens/` folders. The map and create flow remain previews. Authentication and spot data use Supabase when configured; without credentials, the app uses in-memory preview repositories.
+Shared controls live in `lib/core/widgets/`: `AppButton`, `AppTextField`, `AppTagChip`, `SpotCardShell`, page padding, and common state widgets. `AppTheme` and `AppSpacing` are the source for shared type, color, and spacing decisions. Feature screens live in their respective `lib/features/<feature>/screens/` folders. Authentication and spot data use Supabase when configured; with the explicit preview flag and no credentials, the app uses in-memory preview repositories.
 
 ## Phase 1 Screens
 
@@ -88,17 +88,22 @@ Shared controls live in `lib/core/widgets/`: `AppButton`, `AppTextField`, `AppTa
 | --- | --- | --- | --- | --- |
 | ![Choose location](docs/screenshots/06-create-location.jpg) | ![Spot details form](docs/screenshots/07-create-details.jpg) | ![Saved places](docs/screenshots/08-saved.jpg) | ![Profile](docs/screenshots/09-profile.jpg) | ![Edit profile](docs/screenshots/10-edit-profile.jpg) |
 
-### Demo walkthrough
+The screenshots above are from Phase 1; the screens keep the same layout in Phase 2.
 
-1. Launch the app and choose **Create an account**. Submit empty to see validation, then enter valid details to reach the feed.
-2. Open a feed card to see its detail, then go back.
-3. On **Explore**, tap a marker to preview the matching spot.
-4. Tap **+**, confirm the pinned location, fill in the details, pick tags and a budget, and preview the spot.
-5. On **Profile**, edit the display name and save, then open **Saved places**.
+### Week 8 demo path
 
-### Phase 1 preview behavior
+Run against Supabase (`--dart-define-from-file=supabase_config.json`) with two accounts, **A** and **B**, where A has already posted a few spots:
 
-In explicit preview mode, the app uses in-memory preview data. Preview accounts and profile changes are not persisted. The map, photo selection, and publishing flow remain local previews; likes, saves, and comments are not yet connected to their screens.
+1. Sign in as **B**. The feed loads A's spots newest first; pull to refresh.
+2. Type a word from a caption in the search bar, then open **Filters** and pick a tag and a budget. Switch to **Explore**: the map shows the same results. **Clear all**.
+3. Tap a marker, open the spot, then like, save, and comment. Open **Saved** to see it there.
+4. Tap **+**: center on the current location, move the pin, confirm; take a photo, pick tags and a budget, review, and publish. The spot appears at the top of the feed and as a marker.
+5. On **Profile**, the new spot is listed with the post count. Edit the display name and bio, and save.
+6. Force-stop and relaunch: the session, the new spot, the like, save, comment, and profile edits are all still there.
+
+### Preview mode
+
+With `OUTSPOT_PREVIEW=true` and no Supabase configuration, the app runs on in-memory data. Accounts, spots, likes, saves, comments, and profile edits work for the session but are lost when the app restarts; photos are not uploaded.
 
 ## Supabase setup
 
@@ -134,7 +139,7 @@ The `Profile`, `Spot`, `Comment`, route names, and `SpotRepository` contract are
 | `Spot` | `id`, `author` (`Profile`), `caption`, `createdAt`, `placeName?`, `latitude?`, `longitude?`, `photoReference?`, `tags`, `budgetLabel?`, `likeCount?` |
 | `Comment` | `id`, `spotId`, `author` (`Profile`), `text`, `createdAt` |
 
-**Repository** (`SpotRepository`): `listSpots` (newest first, optional `SpotFilter`), `getSpot`, `createSpot`, `editSpot`, `deleteSpot`, `likeSpot`, `unlikeSpot`, `saveSpot`, `unsaveSpot`, `listSavedSpots` (newest first), `listComments`, `addComment`. `SpotProvider` exposes the loaded feed to widgets.
+**Repository** (`SpotRepository`): `listSpots` (newest first, keyset pages, optional `SpotFilter`), `listSpotsByAuthor` (all of one user's spots for Profile), `getSpot`, `uploadSpotPhoto`, `deleteSpotPhoto`, `createSpot`, `editSpot`, `deleteSpot` (fails if no row was deleted), `isSpotLiked`, `likeSpot`, `unlikeSpot`, `isSpotSaved`, `saveSpot`, `unsaveSpot`, `listSavedSpots` (newest first), `listComments`, `addComment`, `deleteComment`. `SpotProvider` exposes the loaded feed and filter to widgets; its `savedRevision` and `postsRevision` counters tell Saved and Profile to reload after a change.
 
 **Tags, budgets, and search:** `SpotVocabulary` (`lib/models/spot_vocabulary.dart`) is the only list of tags and budgets. Records store its stable values (`good_for_studying`, `under_100_egp`); the UI shows its labels. Feed and Explore share one search/filter bar backed by `SpotProvider.filter`, so both show the same results. Active filters appear as removable chips with a Clear all action. When nothing matches, both screens show a no-match state with Clear filters, kept separate from the load-error state. A spot matches when it has every selected tag, the selected budget, and the search text in its caption or place name (case-insensitive substring; punctuation is ignored). Filtering runs in the Supabase query, so it covers all records, not just the loaded page. Values saved before the vocabulary that the `202612040001` migration could not map are shown as stored but don't match any filter.
 
@@ -147,7 +152,7 @@ The `Profile`, `Spot`, `Comment`, route names, and `SpotRepository` contract are
 | `/`, `/explore`, `/saved`, `/profile` | Main shell on that tab | — |
 | `/create` → `/create/details` → `/create/review` | Create-a-spot flow | `CreateSpotReviewArgs` for review |
 | `/spot-detail` | Spot detail | `Spot` |
-| `/profile/edit` | Edit profile; pops the updated `Profile` | `Profile` |
+| `/profile/edit` | Edit profile; saves, then pops the saved `Profile` (stays open with the edits if saving fails) | `Profile` |
 
 **Owner boundaries:** unchanged; see the workstream table below.
 
@@ -199,12 +204,21 @@ Run on a real Android build against the Supabase project (`--dart-define-from-fi
 | Deny location permission | Pin stays on the default point; manual placement still works; a message explains it. |
 | Cancel camera or gallery | Form fields stay as typed; no photo is attached. |
 | Tap **Publish** repeatedly | Exactly one spot is created. |
-| No internet on Feed/Explore/Saved | Error state with **Try again**, not an empty list; retry recovers once online. |
+| No internet on Feed/Explore/Saved/Profile | Error state with **Try again**, not an empty list; retry recovers once online. If the feed already shows spots, they stay and a **Could not update spots** banner offers **Retry**. |
 | No internet while publishing | Clear error; no spot or orphaned photo left behind; retry works. |
 | No internet while liking/saving/commenting | Error message; the UI does not keep showing an unsaved like, save, or comment. |
 | Filters with no match vs. no internet | **No matching spots** vs. **Something went wrong**: two different states. |
 | Expired session (sign out on another device or revoke) | The next action asks the user to sign in again; nothing is reported as saved. |
-| Empty feed (no spots) | **No spots yet** empty state. |
+| Empty feed (no spots) | **No spots yet** empty state; pull to refresh still works. |
+
+## Known Limitations
+
+- **Database migration:** `supabase/migrations/202612040001_spot_vocabulary_values.sql` rewrites old tag and budget labels to vocabulary values. Run `supabase db push` on the shared project before the demo; until then, older spots keep their labels and don't match filters.
+- **Profile photo:** **Change photo** on Edit profile still shows a placeholder message; avatar uploads are not implemented yet (the `avatars` bucket exists).
+- **Expired sessions:** a session whose token can no longer be refreshed (for example, revoked on another device) is detected only when a request fails; the app then shows an error rather than sending the user to sign in.
+- **Like counts** on feed cards refresh with the feed; another user's new likes appear after a pull to refresh.
+- **Release identity:** the application ID and auth redirect scheme are still `com.example.outspot`.
+- **Hosting:** a Supabase Free project pauses after a week of low activity; open the dashboard to resume it before a demo.
 
 ## Quality Checks
 
