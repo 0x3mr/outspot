@@ -2,9 +2,16 @@ import 'dart:typed_data';
 
 import '../../models/comment.dart';
 import '../../models/spot.dart';
+import '../../models/spot_filter.dart';
 
 abstract class SpotRepository {
-  Future<List<Spot>> listSpots({int limit = 20, DateTime? before});
+  /// Newest first. [filter] narrows results on the backend; pages from
+  /// [before] use the same filter.
+  Future<List<Spot>> listSpots({
+    int limit = 20,
+    DateTime? before,
+    SpotFilter filter = SpotFilter.none,
+  });
 
   Future<Spot?> getSpot(String id);
 

@@ -8,6 +8,7 @@ import 'package:outspot/data/repositories/spot_provider.dart';
 import 'package:outspot/data/repositories/spot_repository.dart';
 import 'package:outspot/features/explore/screens/explore_screen.dart';
 import 'package:outspot/models/spot.dart';
+import 'package:outspot/models/spot_filter.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -99,12 +100,18 @@ class _CustomSpotRepository extends MockSpotRepository {
   final List<Spot> _items;
 
   @override
-  Future<List<Spot>> listSpots({int limit = 20, DateTime? before}) async =>
-      _items;
+  Future<List<Spot>> listSpots({
+    int limit = 20,
+    DateTime? before,
+    SpotFilter filter = SpotFilter.none,
+  }) async => _items;
 }
 
 class _FailingSpotRepository extends MockSpotRepository {
   @override
-  Future<List<Spot>> listSpots({int limit = 20, DateTime? before}) async =>
-      throw StateError('network error');
+  Future<List<Spot>> listSpots({
+    int limit = 20,
+    DateTime? before,
+    SpotFilter filter = SpotFilter.none,
+  }) async => throw StateError('network error');
 }

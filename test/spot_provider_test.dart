@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:outspot/data/repositories/mock_spot_repository.dart';
 import 'package:outspot/data/repositories/spot_provider.dart';
 import 'package:outspot/models/spot.dart';
+import 'package:outspot/models/spot_filter.dart';
 
 void main() {
   test(
@@ -37,6 +38,9 @@ void main() {
 
 class _FailingSpotRepository extends MockSpotRepository {
   @override
-  Future<List<Spot>> listSpots({int limit = 20, DateTime? before}) async =>
-      throw StateError('offline');
+  Future<List<Spot>> listSpots({
+    int limit = 20,
+    DateTime? before,
+    SpotFilter filter = SpotFilter.none,
+  }) async => throw StateError('offline');
 }

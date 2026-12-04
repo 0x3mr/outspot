@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/comment.dart';
 import '../../models/spot.dart';
+import '../../models/spot_filter.dart';
 import 'spot_repository.dart';
 
 class SupabaseSpotRepository implements SpotRepository {
@@ -17,8 +18,22 @@ class SupabaseSpotRepository implements SpotRepository {
       '*, author:profiles!comments_author_id_fkey(*)';
 
   @override
-  Future<List<Spot>> listSpots({int limit = 20, DateTime? before}) async {
+  Future<List<Spot>> listSpots({
+    int limit = 20,
+    DateTime? before,
+    SpotFilter filter = SpotFilter.none,
+  }) async {
     var query = _client.from('spots').select(_spotSelection);
+    if (filter.tags.isNotEmpty) {
+      query = query.contains('tags', filter.tags.toList());
+    }
+    if (filter.budget != null) {
+      query = query.eq('budget_label', filter.budget!);
+    }
+    final term = filter.searchTerm;
+    if (term.isNotEmpty) {
+      query = query.or('caption.ilike.%$term%,place_name.ilike.%$term%');
+    }
     if (before != null) {
       query = query.lt('created_at', before.toUtc().toIso8601String());
     }
