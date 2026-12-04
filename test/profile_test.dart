@@ -118,6 +118,28 @@ void main() {
       expect(find.text('Profile updated'), findsOneWidget);
     });
 
+    testWidgets('a failed save keeps the form and edits for a retry', (
+      tester,
+    ) async {
+      final authRepository = _FlakyAuthRepository();
+      await _openEditProfile(tester, authRepository: authRepository);
+
+      await tester.enterText(_field('Display name'), 'Maya Explorer');
+      await tester.pump();
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Could not update profile.'), findsOneWidget);
+      expect(find.text('Maya Explorer'), findsOneWidget);
+      expect(find.text('Profile updated'), findsNothing);
+
+      authRepository.fail = false;
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Profile updated'), findsOneWidget);
+      expect(find.text('Maya Explorer'), findsOneWidget);
+    });
+
     testWidgets('cancel discards edits', (tester) async {
       await _openEditProfile(tester);
 
@@ -168,7 +190,10 @@ Widget _wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 Finder _field(String label) => find.widgetWithText(TextFormField, label);
 
-Future<void> _openEditProfile(WidgetTester tester) async {
+Future<void> _openEditProfile(
+  WidgetTester tester, {
+  AuthRepository? authRepository,
+}) async {
   tester.view.physicalSize = const Size(800, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -181,7 +206,9 @@ Future<void> _openEditProfile(WidgetTester tester) async {
         ChangeNotifierProvider(
           create: (context) => SpotProvider(context.read<SpotRepository>()),
         ),
-        Provider<AuthRepository>(create: (_) => MockAuthRepository()),
+        Provider<AuthRepository>(
+          create: (_) => authRepository ?? MockAuthRepository(),
+        ),
         ChangeNotifierProvider(
           create: (context) => AuthProvider(context.read<AuthRepository>()),
         ),
@@ -195,4 +222,14 @@ Future<void> _openEditProfile(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text('Edit profile'));
   await tester.pumpAndSettle();
+}
+
+class _FlakyAuthRepository extends MockAuthRepository {
+  bool fail = true;
+
+  @override
+  Future<Profile> updateProfile(Profile profile) {
+    if (fail) throw StateError('offline');
+    return super.updateProfile(profile);
+  }
 }

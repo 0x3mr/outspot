@@ -79,23 +79,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       AppRoutes.editProfile,
       arguments: context.read<AuthProvider>().profile ?? sampleProfile,
     );
+    // EditProfileScreen pops a Profile only after it has been saved.
     if (!mounted || result is! Profile) return;
-    try {
-      await context.read<AuthProvider>().updateProfile(result);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Could not update profile. ${AuthErrorMessages.forError(error)}',
-            ),
-          ),
-        );
-      return;
-    }
-    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('Profile updated')));
