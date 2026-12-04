@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outspot/core/navigation/app_router.dart';
+import 'package:outspot/data/fixtures/sample_data.dart';
 import 'package:outspot/data/repositories/auth_provider.dart';
 import 'package:outspot/data/repositories/auth_repository.dart';
 import 'package:outspot/data/repositories/mock_auth_repository.dart';
 import 'package:outspot/data/repositories/mock_spot_repository.dart';
 import 'package:outspot/data/repositories/spot_provider.dart';
 import 'package:outspot/data/repositories/spot_repository.dart';
+import 'package:outspot/features/feed/widgets/spot_card.dart';
 import 'package:outspot/features/profile/screens/profile_screen.dart';
 import 'package:outspot/features/profile/widgets/profile_view.dart';
 import 'package:outspot/models/profile.dart';
 import 'package:outspot/models/spot.dart';
+import 'package:outspot/models/spot_filter.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -92,6 +95,49 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Profile spots', () {
+    testWidgets('lists every own spot even when the feed filter hides them', (
+      tester,
+    ) async {
+      final repo = MockSpotRepository();
+      final own = await repo.listSpotsByAuthor(sampleProfile.id);
+      expect(own, isNotEmpty);
+      await _pumpProfileScreen(
+        tester,
+        spotRepository: repo,
+        size: const Size(800, 12000),
+      );
+
+      final context = tester.element(find.byType(ProfileScreen));
+      await context.read<SpotProvider>().applyFilter(
+        const SpotFilter(query: 'no spot matches this'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SpotCard), findsNWidgets(own.length));
+    });
+
+    testWidgets('a failed load shows an error that retries', (tester) async {
+      final repo = _FlakyProfileSpotsRepository();
+      await _pumpProfileScreen(
+        tester,
+        spotRepository: repo,
+        size: const Size(800, 2400),
+      );
+
+      expect(
+        find.text('Could not load your spots. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('No spots yet'), findsNothing);
+
+      repo.fail = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SpotCard), findsWidgets);
     });
   });
 
@@ -194,7 +240,18 @@ Future<void> _openEditProfile(
   WidgetTester tester, {
   AuthRepository? authRepository,
 }) async {
-  tester.view.physicalSize = const Size(800, 1400);
+  await _pumpProfileScreen(tester, authRepository: authRepository);
+  await tester.tap(find.text('Edit profile'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pumpProfileScreen(
+  WidgetTester tester, {
+  AuthRepository? authRepository,
+  SpotRepository? spotRepository,
+  Size size = const Size(800, 1400),
+}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -202,7 +259,9 @@ Future<void> _openEditProfile(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        Provider<SpotRepository>(create: (_) => MockSpotRepository()),
+        Provider<SpotRepository>(
+          create: (_) => spotRepository ?? MockSpotRepository(),
+        ),
         ChangeNotifierProvider(
           create: (context) => SpotProvider(context.read<SpotRepository>()),
         ),
@@ -220,8 +279,6 @@ Future<void> _openEditProfile(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Edit profile'));
-  await tester.pumpAndSettle();
 }
 
 class _FlakyAuthRepository extends MockAuthRepository {
@@ -231,5 +288,15 @@ class _FlakyAuthRepository extends MockAuthRepository {
   Future<Profile> updateProfile(Profile profile) {
     if (fail) throw StateError('offline');
     return super.updateProfile(profile);
+  }
+}
+
+class _FlakyProfileSpotsRepository extends MockSpotRepository {
+  bool fail = true;
+
+  @override
+  Future<List<Spot>> listSpotsByAuthor(String authorId) async {
+    if (fail) throw StateError('offline');
+    return super.listSpotsByAuthor(authorId);
   }
 }
