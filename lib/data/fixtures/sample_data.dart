@@ -93,7 +93,8 @@ final sampleSpots = <Spot>[
   Spot(
     id: 'spot-6',
     author: sampleProfiles[1],
-    caption: 'A calm corner for browsing, reading, and escaping the afternoon heat.',
+    caption:
+        'A calm corner for browsing, reading, and escaping the afternoon heat.',
     placeName: 'Townhouse Bookshop',
     latitude: 30.0561,
     longitude: 31.2394,
