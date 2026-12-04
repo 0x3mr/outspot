@@ -208,6 +208,55 @@ void main() {
       expect(repo.createCount, 2);
     },
   );
+
+  testWidgets('composer stores vocabulary values and shows their labels', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _TrackingSpotRepository();
+    final authRepo = MockAuthRepository();
+    await authRepo.signIn(email: 'outspot@example.com', password: 'password');
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<AuthRepository>.value(value: authRepo),
+          ChangeNotifierProvider(create: (_) => AuthProvider(authRepo)),
+          Provider<SpotRepository>.value(value: repo),
+          ChangeNotifierProvider(create: (_) => SpotProvider(repo)),
+        ],
+        child: MaterialApp(
+          home: CreateSpotReviewScreen(
+            args: CreateSpotReviewArgs(
+              placeName: 'Nile View',
+              caption: 'Great spot',
+              coordinates: const LatLng(30.0444, 31.2357),
+              photoBytes: _samplePngBytes,
+              photoFileName: 'spot.png',
+              tags: const ['good_for_studying', 'quiet'],
+              budget: 'under_100_egp',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('#Good for studying'), findsOneWidget);
+    expect(find.text('Budget: Under 100 EGP'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Publish spot'));
+    await tester.tap(find.text('Publish spot'));
+    await tester.pumpAndSettle();
+
+    final created = repo.lastCreated!;
+    expect(created.tags, ['good_for_studying', 'quiet']);
+    expect(created.budgetLabel, 'under_100_egp');
+  });
 }
 
 class _TrackingSpotRepository extends MockSpotRepository {
@@ -216,6 +265,7 @@ class _TrackingSpotRepository extends MockSpotRepository {
   int createCount = 0;
   bool failCreate = false;
   Completer<Spot>? createCompleter;
+  Spot? lastCreated;
 
   @override
   Future<String> uploadSpotPhoto({
@@ -234,6 +284,7 @@ class _TrackingSpotRepository extends MockSpotRepository {
   @override
   Future<Spot> createSpot(Spot spot) async {
     createCount++;
+    lastCreated = spot;
     if (failCreate) throw StateError('db error');
     if (createCompleter != null) return createCompleter!.future;
     return super.createSpot(spot);

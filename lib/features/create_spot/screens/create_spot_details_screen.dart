@@ -9,6 +9,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_state_widgets.dart';
 import '../../../core/widgets/app_tag_chip.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../models/spot_vocabulary.dart';
 import 'create_spot_review_screen.dart';
 
 class CreateSpotDetailsScreen extends StatefulWidget {
@@ -31,23 +32,7 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
   final _selectedTags = <String>{};
   static const int _maxCaptionLength = 280;
 
-  static const List<String> availableTags = [
-    'Peaceful',
-    'Good for studying',
-    'Affordable',
-    'Outdoor',
-    'Quiet',
-  ];
-
-  static const List<String> budgetOptions = [
-    'Free',
-    'Under 100 EGP',
-    '100–300 EGP',
-    '300+ EGP',
-    'Not specified',
-  ];
-
-  String _selectedBudget = 'Not specified';
+  String? _selectedBudget;
   Uint8List? _selectedPhotoBytes;
   String? _selectedPhotoName;
   bool _isPickingPhoto = false;
@@ -197,15 +182,15 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
               children: [
-                for (final tag in availableTags)
+                for (final tag in SpotVocabulary.tags)
                   AppTagChip(
-                    label: tag,
-                    selected: _selectedTags.contains(tag),
+                    label: tag.label,
+                    selected: _selectedTags.contains(tag.value),
                     onSelected: (selected) => setState(() {
                       if (selected) {
-                        _selectedTags.add(tag);
+                        _selectedTags.add(tag.value);
                       } else {
-                        _selectedTags.remove(tag);
+                        _selectedTags.remove(tag.value);
                       }
                     }),
                   ),
@@ -218,16 +203,23 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
               children: [
-                for (final budget in budgetOptions)
+                for (final budget in SpotVocabulary.budgets)
                   ChoiceChip(
-                    label: Text(budget),
-                    selected: _selectedBudget == budget,
+                    label: Text(budget.label),
+                    selected: _selectedBudget == budget.value,
                     onSelected: (selected) {
                       if (selected) {
-                        setState(() => _selectedBudget = budget);
+                        setState(() => _selectedBudget = budget.value);
                       }
                     },
                   ),
+                ChoiceChip(
+                  label: const Text(SpotVocabulary.noBudgetLabel),
+                  selected: _selectedBudget == null,
+                  onSelected: (selected) {
+                    if (selected) setState(() => _selectedBudget = null);
+                  },
+                ),
               ],
             ),
             const SizedBox(height: AppSpacing.lg),

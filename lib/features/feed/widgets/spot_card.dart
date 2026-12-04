@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_tag_chip.dart';
 import '../../../core/widgets/spot_card_shell.dart';
 import '../../../models/spot.dart';
+import '../../../models/spot_vocabulary.dart';
 
 class SpotCard extends StatelessWidget {
   const SpotCard({super.key, required this.spot, this.onTap});
@@ -75,7 +76,7 @@ class SpotCard extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            spot.budgetLabel!,
+                            SpotVocabulary.budgetLabel(spot.budgetLabel!),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 11,
@@ -177,7 +178,8 @@ class SpotCard extends StatelessWidget {
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
               children: [
-                for (final tag in spot.tags.take(3)) AppTagChip(label: tag),
+                for (final tag in spot.tags.take(3))
+                  AppTagChip(label: SpotVocabulary.tagLabel(tag)),
               ],
             ),
           ],
