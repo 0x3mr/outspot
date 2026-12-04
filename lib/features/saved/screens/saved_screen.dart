@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_state_widgets.dart';
+import '../../../data/repositories/spot_provider.dart';
 import '../../../data/repositories/spot_repository.dart';
 import '../../../models/spot.dart';
 import '../../feed/widgets/spot_feed_list.dart';
@@ -16,6 +17,7 @@ class SavedScreen extends StatefulWidget {
 
 class _SavedScreenState extends State<SavedScreen> {
   late Future<List<Spot>> _savedSpots;
+  int? _savedRevision;
 
   @override
   void initState() {
@@ -34,32 +36,53 @@ class _SavedScreenState extends State<SavedScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<Spot>>(
-    future: _savedSpots,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
-        return const AppLoadingIndicator(label: 'Loading saved spots');
-      }
-      if (snapshot.hasError) {
-        return AppErrorState(
-          message: 'Your saved spots could not be loaded.',
-          onRetry: _reload,
-        );
-      }
-      final spots = snapshot.data ?? const <Spot>[];
-      if (spots.isEmpty) {
-        return const AppEmptyState(
-          title: 'Your saved spots live here',
-          message:
-              'Tap Save on any spot to keep it here. Saved spots are only '
-              'visible to you.',
-          icon: Icons.bookmark_border,
-        );
-      }
+  Widget build(BuildContext context) {
+    // The tab stays alive in the shell, so reload when saves change elsewhere.
+    final revision = context.select<SpotProvider?, int?>(
+      (provider) => provider?.savedRevision,
+    );
+    if (_savedRevision != revision) {
+      final isFirstBuild = _savedRevision == null;
+      _savedRevision = revision;
+      if (!isFirstBuild) _savedSpots = _load();
+    }
+    return FutureBuilder<List<Spot>>(future: _savedSpots, builder: _buildState);
+  }
+
+  Widget _buildState(BuildContext context, AsyncSnapshot<List<Spot>> snapshot) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const AppLoadingIndicator(label: 'Loading saved spots');
+    }
+    if (snapshot.hasError) {
+      return AppErrorState(
+        message: 'Your saved spots could not be loaded.',
+        onRetry: _reload,
+      );
+    }
+    final spots = snapshot.data ?? const <Spot>[];
+    if (spots.isEmpty) {
       return RefreshIndicator(
         onRefresh: _reload,
-        child: SpotFeedList(spots: spots),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: const AppEmptyState(
+                title: 'Your saved spots live here',
+                message:
+                    'Tap Save on any spot to keep it here. Saved spots are '
+                    'only visible to you.',
+                icon: Icons.bookmark_border,
+              ),
+            ),
+          ),
+        ),
       );
-    },
-  );
+    }
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: SpotFeedList(spots: spots),
+    );
+  }
 }

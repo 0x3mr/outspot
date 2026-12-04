@@ -42,6 +42,41 @@ void main() {
     expect(find.textContaining('only visible to you'), findsOneWidget);
   });
 
+  testWidgets('saving or unsaving elsewhere updates the open Saved tab', (
+    tester,
+  ) async {
+    final repository = MockSpotRepository(savedSpotIds: {});
+    await tester.pumpWidget(_savedApp(repository));
+    await tester.pumpAndSettle();
+    expect(find.text('Your saved spots live here'), findsOneWidget);
+
+    final provider = tester
+        .element(find.byType(SavedScreen))
+        .read<SpotProvider>();
+    await provider.saveSpot('spot-2');
+    await tester.pumpAndSettle();
+    expect(find.text('Sample Garden'), findsOneWidget);
+
+    await provider.unsaveSpot('spot-2');
+    await tester.pumpAndSettle();
+    expect(find.text('Your saved spots live here'), findsOneWidget);
+  });
+
+  testWidgets('empty Saved tab can be pulled to refresh', (tester) async {
+    final repository = MockSpotRepository(savedSpotIds: {});
+    await tester.pumpWidget(_savedApp(repository));
+    await tester.pumpAndSettle();
+
+    await repository.saveSpot('spot-1');
+    await tester.fling(
+      find.text('Your saved spots live here'),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sample Cafe'), findsOneWidget);
+  });
+
   testWidgets('load failure offers a retry', (tester) async {
     final repository = _FlakyRepository();
     await tester.pumpWidget(_savedApp(repository));
