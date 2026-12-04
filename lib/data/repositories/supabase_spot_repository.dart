@@ -120,7 +120,17 @@ class SupabaseSpotRepository implements SpotRepository {
         .select('photo_reference')
         .eq('id', id)
         .maybeSingle();
-    await _client.from('spots').delete().eq('id', id);
+    // Row-level security turns a delete of someone else's (or an already
+    // removed) spot into a silent no-op, so check that a row went away
+    // before cleaning up its photo.
+    final deleted = await _client
+        .from('spots')
+        .delete()
+        .eq('id', id)
+        .select('id');
+    if (deleted.isEmpty) {
+      throw StateError('Spot $id was not deleted.');
+    }
     final storagePath = _spotImageStoragePath(
       existing?['photo_reference'] as String?,
     );
@@ -246,7 +256,14 @@ class SupabaseSpotRepository implements SpotRepository {
 
   @override
   Future<void> deleteComment(String id) async {
-    await _client.from('comments').delete().eq('id', id);
+    final deleted = await _client
+        .from('comments')
+        .delete()
+        .eq('id', id)
+        .select('id');
+    if (deleted.isEmpty) {
+      throw StateError('Comment $id was not deleted.');
+    }
   }
 
   String _normalizedImageExtension(String fileName) {
