@@ -32,6 +32,8 @@ Future<SpotProvider> _pump(
   return provider;
 }
 
+const _refreshError = 'Could not update spots. Check your connection.';
+
 void main() {
   testWidgets('feed shows a no-match view, active chips, and recovers', (
     tester,
@@ -111,10 +113,46 @@ void main() {
     expect(provider.filter.isEmpty, isTrue);
     expect(markers(), sampleSpots.length);
   });
+
+  testWidgets('a failed refresh keeps the spots and offers a retry', (
+    tester,
+  ) async {
+    final repository = _SwitchableRepository();
+    final provider = await _pump(
+      tester,
+      const FeedScreen(),
+      repository: repository,
+    );
+    expect(find.byType(SpotCard), findsWidgets);
+
+    repository.offline = true;
+    await provider.loadSpots();
+    await tester.pumpAndSettle();
+    expect(find.byType(SpotCard), findsWidgets);
+    expect(find.text(_refreshError), findsOneWidget);
+
+    repository.offline = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text(_refreshError), findsNothing);
+    expect(find.byType(SpotCard), findsWidgets);
+  });
+
+  testWidgets('the empty feed can be pulled to refresh', (tester) async {
+    final repository = _SwitchableRepository()..empty = true;
+    await _pump(tester, const FeedScreen(), repository: repository);
+    expect(find.text('No spots yet'), findsOneWidget);
+
+    repository.empty = false;
+    await tester.fling(find.text('No spots yet'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.byType(SpotCard), findsWidgets);
+  });
 }
 
 class _SwitchableRepository extends MockSpotRepository {
   bool offline = false;
+  bool empty = false;
 
   @override
   Future<List<Spot>> listSpots({
@@ -123,6 +161,7 @@ class _SwitchableRepository extends MockSpotRepository {
     SpotFilter filter = SpotFilter.none,
   }) {
     if (offline) throw StateError('offline');
+    if (empty) return Future.value(const <Spot>[]);
     return super.listSpots(limit: limit, before: before, filter: filter);
   }
 }
