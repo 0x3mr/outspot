@@ -8,6 +8,7 @@ import 'package:outspot/data/repositories/mock_spot_repository.dart';
 import 'package:outspot/data/repositories/spot_provider.dart';
 import 'package:outspot/data/repositories/spot_repository.dart';
 import 'package:outspot/features/spot_detail/widgets/spot_detail_view.dart';
+import 'package:outspot/models/comment.dart';
 import 'package:outspot/models/spot.dart';
 import 'package:provider/provider.dart';
 
@@ -165,4 +166,49 @@ void main() {
     expect(stored.tags, unorderedEquals(['peaceful', 'rooftop', 'quiet']));
     expect(stored.budgetLabel, 'free');
   });
+
+  testWidgets('retry after a failed load also restores liked and saved state', (
+    tester,
+  ) async {
+    final spot = sampleSpots.first;
+    final spotRepo = _FlakyDetailRepository(savedSpotIds: {spot.id});
+    await spotRepo.likeSpot(spot.id);
+    spotRepo.failComments = true;
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      wrapDetail(
+        spot: spot,
+        spotRepository: spotRepo,
+        authRepository: MockAuthRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load comments. Please try again.'), findsOne);
+
+    spotRepo.failComments = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('25'), findsOneWidget);
+    // Tapping like now unlikes, matching what the repository holds.
+    await tester.tap(find.text('25'));
+    await tester.pumpAndSettle();
+    expect(await spotRepo.isSpotLiked(spot.id), isFalse);
+  });
+}
+
+class _FlakyDetailRepository extends MockSpotRepository {
+  _FlakyDetailRepository({super.savedSpotIds});
+
+  bool failComments = false;
+
+  @override
+  Future<List<Comment>> listComments(String spotId) async {
+    if (failComments) throw StateError('offline');
+    return super.listComments(spotId);
+  }
 }
