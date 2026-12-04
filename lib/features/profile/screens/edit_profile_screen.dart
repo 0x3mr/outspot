@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_page_padding.dart';
 import '../../../core/widgets/app_state_widgets.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../data/repositories/auth_error_messages.dart';
+import '../../../data/repositories/auth_provider.dart';
 import '../../../models/profile.dart';
 import '../../auth/auth_validators.dart';
 import '../widgets/profile_avatar.dart';
@@ -32,6 +35,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     text: widget.profile.bio ?? '',
   );
   late String? _avatarUrl = widget.profile.avatarUrl;
+  bool _isSaving = false;
+  String? _saveError;
 
   @override
   void dispose() {
@@ -127,8 +132,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   AppSubmitButton(
                     label: 'Save changes',
                     enabled: _hasChanges,
+                    isSubmitting: _isSaving,
                     onPressed: _save,
                   ),
+                  if (_saveError != null) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    AppInlineValidationMessage(message: _saveError!),
+                  ],
                   const SizedBox(height: AppSpacing.sm),
                   AppButton(
                     label: 'Cancel',
@@ -149,20 +159,34 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ? 'Keep your bio under ${EditProfileScreen.maxBioLength} characters'
       : null;
 
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
+  /// Saves before leaving, so a failed update keeps the form and its edits
+  /// on screen for a retry. Pops the saved [Profile] on success.
+  Future<void> _save() async {
+    if (_isSaving || !_formKey.currentState!.validate()) return;
     final bio = _bioController.text.trim();
-    Navigator.pop(
-      context,
-      Profile(
-        id: widget.profile.id,
-        username: _usernameController.text.trim(),
-        displayName: _displayNameController.text.trim(),
-        avatarUrl: _avatarUrl,
-        bio: bio.isEmpty ? null : bio,
-        joinedAt: widget.profile.joinedAt,
-      ),
+    final edited = Profile(
+      id: widget.profile.id,
+      username: _usernameController.text.trim(),
+      displayName: _displayNameController.text.trim(),
+      avatarUrl: _avatarUrl,
+      bio: bio.isEmpty ? null : bio,
+      joinedAt: widget.profile.joinedAt,
     );
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
+    try {
+      final saved = await context.read<AuthProvider>().updateProfile(edited);
+      if (mounted) Navigator.pop(context, saved);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _saveError =
+            'Could not update profile. ${AuthErrorMessages.forError(error)}';
+      });
+    }
   }
 
   void _showNotice(String message) => ScaffoldMessenger.of(context)
