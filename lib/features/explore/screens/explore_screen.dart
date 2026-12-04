@@ -113,6 +113,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
             icon: Icons.hourglass_top_rounded,
             label: 'Loading spots...',
           )
+        : mappableSpots.isEmpty && !(provider?.filter.isEmpty ?? true)
+        ? _MapStatusChip(
+            icon: Icons.search_off_rounded,
+            label: 'No spots match',
+            actionLabel: 'Clear filters',
+            onAction: provider!.clearFilter,
+          )
         : mappableSpots.isEmpty
         ? const _MapStatusChip(
             icon: Icons.place_outlined,

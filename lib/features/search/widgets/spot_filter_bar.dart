@@ -4,10 +4,12 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../data/repositories/spot_provider.dart';
 import '../../../models/spot_filter.dart';
+import '../../../models/spot_vocabulary.dart';
 import 'spot_filter_sheet.dart';
 
-/// Search field and filter button that drive [SpotProvider.filter], so the
-/// feed and the map always show the same results.
+/// Search field, filter button, and active-filter chips that drive
+/// [SpotProvider.filter], so the feed and the map always show the same
+/// results.
 class SpotFilterBar extends StatefulWidget {
   const SpotFilterBar({super.key});
 
@@ -54,6 +56,20 @@ class _SpotFilterBarState extends State<SpotFilterBar> {
     }
     final optionCount = filter.tags.length + (filter.budget == null ? 0 : 1);
 
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildSearchRow(provider, optionCount),
+        if (!filter.isEmpty) ...[
+          const SizedBox(height: AppSpacing.xs),
+          _ActiveFilters(filter: filter, provider: provider),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSearchRow(SpotProvider provider, int optionCount) {
     return Row(
       children: [
         Expanded(
@@ -93,4 +109,53 @@ class _SpotFilterBarState extends State<SpotFilterBar> {
       ],
     );
   }
+}
+
+class _ActiveFilters extends StatelessWidget {
+  const _ActiveFilters({required this.filter, required this.provider});
+
+  final SpotFilter filter;
+  final SpotProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final term = filter.searchTerm;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          if (term.isNotEmpty)
+            _chip(
+              '"$term"',
+              () => provider.applyFilter(filter.copyWith(query: '')),
+            ),
+          for (final tag in filter.tags)
+            _chip(
+              SpotVocabulary.tagLabel(tag),
+              () => provider.applyFilter(
+                filter.copyWith(tags: {...filter.tags}..remove(tag)),
+              ),
+            ),
+          if (filter.budget != null)
+            _chip(
+              SpotVocabulary.budgetLabel(filter.budget!),
+              () => provider.applyFilter(filter.copyWith(clearBudget: true)),
+            ),
+          TextButton(
+            onPressed: provider.clearFilter,
+            child: const Text('Clear all'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String label, VoidCallback onDeleted) => Padding(
+    padding: const EdgeInsets.only(right: AppSpacing.xs),
+    child: InputChip(
+      label: Text(label),
+      onDeleted: onDeleted,
+      deleteButtonTooltipMessage: 'Remove $label',
+    ),
+  );
 }
