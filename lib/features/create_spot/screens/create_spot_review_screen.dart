@@ -8,7 +8,7 @@ import '../../../core/navigation/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_state_widgets.dart';
-import '../../../data/fixtures/sample_data.dart';
+import '../../../data/repositories/auth_error_messages.dart';
 import '../../../data/repositories/auth_provider.dart';
 import '../../../data/repositories/spot_provider.dart';
 import '../../../data/repositories/spot_repository.dart';
@@ -74,6 +74,11 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
       setState(() => _publishError = validationError);
       return;
     }
+    final author = auth.author;
+    if (author == null) {
+      setState(() => _publishError = AuthErrorMessages.missingProfile);
+      return;
+    }
 
     setState(() {
       _isPublishing = true;
@@ -94,7 +99,6 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
         uploadedPhotoUrl = args.photoReference;
       }
 
-      final author = auth.profile ?? sampleProfile;
       final spot = Spot(
         id: 'spot-${DateTime.now().microsecondsSinceEpoch}',
         author: author,

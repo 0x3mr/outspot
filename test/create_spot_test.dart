@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:outspot/core/widgets/app_state_widgets.dart';
+import 'package:outspot/data/repositories/auth_error_messages.dart';
 import 'package:outspot/data/repositories/auth_provider.dart';
 import 'package:outspot/data/repositories/auth_repository.dart';
 import 'package:outspot/data/repositories/mock_auth_repository.dart';
@@ -15,6 +16,7 @@ import 'package:outspot/data/repositories/spot_repository.dart';
 import 'package:outspot/features/create_spot/screens/create_spot_details_screen.dart';
 import 'package:outspot/features/create_spot/screens/create_spot_location_screen.dart';
 import 'package:outspot/features/create_spot/screens/create_spot_review_screen.dart';
+import 'package:outspot/models/profile.dart';
 import 'package:outspot/models/spot.dart';
 import 'package:provider/provider.dart';
 
@@ -231,6 +233,46 @@ void main() {
     },
   );
 
+  testWidgets('publishing without a loaded profile stops before upload', (
+    tester,
+  ) async {
+    final repo = _TrackingSpotRepository();
+    final authRepo = _NoProfileAuthRepository();
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<AuthRepository>.value(value: authRepo),
+          ChangeNotifierProvider(create: (_) => AuthProvider(authRepo)),
+          Provider<SpotRepository>.value(value: repo),
+          ChangeNotifierProvider(create: (_) => SpotProvider(repo)),
+        ],
+        child: MaterialApp(
+          home: CreateSpotReviewScreen(
+            args: CreateSpotReviewArgs(
+              placeName: 'Nile View',
+              caption: 'Great spot',
+              coordinates: const LatLng(30.0444, 31.2357),
+              photoBytes: _samplePngBytes,
+              photoFileName: 'spot.png',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Publish spot'));
+    await tester.tap(find.text('Publish spot'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AuthErrorMessages.missingProfile), findsOneWidget);
+    expect(repo.uploadCount, 0);
+    expect(repo.createCount, 0);
+  });
+
   testWidgets('composer stores vocabulary values and shows their labels', (
     tester,
   ) async {
@@ -311,4 +353,16 @@ class _TrackingSpotRepository extends MockSpotRepository {
     if (createCompleter != null) return createCompleter!.future;
     return super.createSpot(spot);
   }
+}
+
+/// Signed in against a backend, but the profile row could not be loaded.
+class _NoProfileAuthRepository extends MockAuthRepository {
+  @override
+  bool get requiresAuthentication => true;
+
+  @override
+  bool get hasSession => true;
+
+  @override
+  Future<Profile?> currentProfile() async => null;
 }

@@ -3,6 +3,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_repository.dart';
 
 class AuthErrorMessages {
+  /// Shown when a backend session exists but its profile row could not be
+  /// loaded, so a post would have no author.
+  static const missingProfile =
+      'Your profile could not be loaded. Sign out and sign in again, then retry.';
+
   AuthErrorMessages._();
 
   static String forError(Object error) {

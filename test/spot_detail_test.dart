@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outspot/data/fixtures/sample_data.dart';
+import 'package:outspot/data/repositories/auth_error_messages.dart';
 import 'package:outspot/data/repositories/auth_provider.dart';
 import 'package:outspot/data/repositories/auth_repository.dart';
 import 'package:outspot/data/repositories/mock_auth_repository.dart';
@@ -9,6 +10,7 @@ import 'package:outspot/data/repositories/spot_provider.dart';
 import 'package:outspot/data/repositories/spot_repository.dart';
 import 'package:outspot/features/spot_detail/widgets/spot_detail_view.dart';
 import 'package:outspot/models/comment.dart';
+import 'package:outspot/models/profile.dart';
 import 'package:outspot/models/spot.dart';
 import 'package:provider/provider.dart';
 
@@ -199,6 +201,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(await spotRepo.isSpotLiked(spot.id), isFalse);
   });
+
+  testWidgets('commenting without a loaded profile is refused', (tester) async {
+    final spot = sampleSpots.first;
+    final spotRepo = MockSpotRepository();
+    final authRepo = _NoProfileAuthRepository();
+    final before = (await spotRepo.listComments(spot.id)).length;
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<AuthRepository>.value(value: authRepo),
+          ChangeNotifierProvider(create: (_) => AuthProvider(authRepo)),
+          Provider<SpotRepository>.value(value: spotRepo),
+          ChangeNotifierProvider(create: (_) => SpotProvider(spotRepo)),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: SpotDetailView(spot: spot)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, 'Lovely view');
+    await tester.tap(find.byTooltip('Post comment'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AuthErrorMessages.missingProfile), findsOneWidget);
+    expect((await spotRepo.listComments(spot.id)).length, before);
+  });
 }
 
 class _FlakyDetailRepository extends MockSpotRepository {
@@ -211,4 +245,16 @@ class _FlakyDetailRepository extends MockSpotRepository {
     if (failComments) throw StateError('offline');
     return super.listComments(spotId);
   }
+}
+
+/// Signed in against a backend, but the profile row could not be loaded.
+class _NoProfileAuthRepository extends MockAuthRepository {
+  @override
+  bool get requiresAuthentication => true;
+
+  @override
+  bool get hasSession => true;
+
+  @override
+  Future<Profile?> currentProfile() async => null;
 }
