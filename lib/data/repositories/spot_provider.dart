@@ -16,12 +16,17 @@ class SpotProvider extends ChangeNotifier {
   String? _error;
   SpotFilter _filter = SpotFilter.none;
   int _loadGeneration = 0;
+  int _savedRevision = 0;
 
   List<Spot> get spots => List.unmodifiable(_spots);
   bool get isLoading => _isLoading;
   bool get isLoadingMore => _isLoadingMore;
   bool get hasMore => _hasMore;
   String? get error => _error;
+
+  /// Changes whenever a save, unsave, edit, or delete may have changed the
+  /// signed-in user's saved spots, so the Saved tab knows to reload.
+  int get savedRevision => _savedRevision;
 
   /// The active search and filters, shared by the feed and the map.
   SpotFilter get filter => _filter;
@@ -104,12 +109,14 @@ class SpotProvider extends ChangeNotifier {
 
   Future<Spot> editSpot(Spot spot) async {
     final edited = await _repository.editSpot(spot);
+    _savedRevision++;
     _replaceSpot(edited);
     return edited;
   }
 
   Future<void> deleteSpot(String id) async {
     await _repository.deleteSpot(id);
+    _savedRevision++;
     _spots = _spots.where((spot) => spot.id != id).toList(growable: false);
     notifyListeners();
   }
@@ -124,9 +131,20 @@ class SpotProvider extends ChangeNotifier {
     return _refreshSpot(id);
   }
 
-  Future<void> saveSpot(String id) => _repository.saveSpot(id);
+  Future<void> saveSpot(String id) async {
+    await _repository.saveSpot(id);
+    _markSavedChanged();
+  }
 
-  Future<void> unsaveSpot(String id) => _repository.unsaveSpot(id);
+  Future<void> unsaveSpot(String id) async {
+    await _repository.unsaveSpot(id);
+    _markSavedChanged();
+  }
+
+  void _markSavedChanged() {
+    _savedRevision++;
+    notifyListeners();
+  }
 
   Future<Spot?> _refreshSpot(String id) async {
     final updated = await _repository.getSpot(id);
