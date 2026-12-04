@@ -30,6 +30,12 @@ class MockSpotRepository implements SpotRepository {
   }
 
   @override
+  Future<List<Spot>> listSpotsByAuthor(String authorId) async =>
+      List.unmodifiable(
+        _newestFirst(_spots).where((spot) => spot.author.id == authorId),
+      );
+
+  @override
   Future<List<Spot>> listSavedSpots() async =>
       _newestFirst(_spots.where((spot) => _savedSpotIds.contains(spot.id)));
 

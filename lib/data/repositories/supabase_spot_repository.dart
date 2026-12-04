@@ -42,6 +42,16 @@ class SupabaseSpotRepository implements SpotRepository {
   }
 
   @override
+  Future<List<Spot>> listSpotsByAuthor(String authorId) async {
+    final rows = await _client
+        .from('spots')
+        .select(_spotSelection)
+        .eq('author_id', authorId)
+        .order('created_at', ascending: false);
+    return rows.map((row) => Spot.fromMap(row)).toList(growable: false);
+  }
+
+  @override
   Future<Spot?> getSpot(String id) async {
     final row = await _client
         .from('spots')

@@ -17,6 +17,8 @@ class ProfileView extends StatelessWidget {
     required this.profile,
     required this.spots,
     this.isLoadingSpots = false,
+    this.spotsError,
+    this.onRetrySpots,
     this.onEditProfile,
     this.onOpenSpot,
     this.onCreateSpot,
@@ -27,6 +29,8 @@ class ProfileView extends StatelessWidget {
   final Profile profile;
   final List<Spot> spots;
   final bool isLoadingSpots;
+  final String? spotsError;
+  final VoidCallback? onRetrySpots;
   final VoidCallback? onEditProfile;
   final ValueChanged<Spot>? onOpenSpot;
   final VoidCallback? onCreateSpot;
@@ -128,6 +132,8 @@ class ProfileView extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         if (isLoadingSpots && spots.isEmpty)
           const AppLoadingIndicator(label: 'Loading your spots')
+        else if (spotsError != null && spots.isEmpty)
+          AppErrorState(message: spotsError!, onRetry: onRetrySpots)
         else if (spots.isEmpty)
           AppEmptyState(
             title: 'No spots yet',

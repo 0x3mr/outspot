@@ -13,6 +13,9 @@ abstract class SpotRepository {
     SpotFilter filter = SpotFilter.none,
   });
 
+  /// Every spot by [authorId], newest first, regardless of the feed filter.
+  Future<List<Spot>> listSpotsByAuthor(String authorId);
+
   Future<Spot?> getSpot(String id);
 
   Future<String> uploadSpotPhoto({
