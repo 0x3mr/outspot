@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:outspot/data/fixtures/sample_data.dart';
+import 'package:outspot/data/repositories/mock_spot_repository.dart';
+import 'package:outspot/data/repositories/spot_provider.dart';
+import 'package:outspot/features/explore/screens/explore_screen.dart';
+import 'package:outspot/features/feed/screens/feed_screen.dart';
+import 'package:outspot/features/feed/widgets/spot_card.dart';
+import 'package:outspot/models/spot.dart';
+import 'package:outspot/models/spot_filter.dart';
+import 'package:provider/provider.dart';
+
+Future<SpotProvider> _pump(
+  WidgetTester tester,
+  Widget screen, {
+  MockSpotRepository? repository,
+}) async {
+  tester.view.physicalSize = const Size(800, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final provider = SpotProvider(repository ?? MockSpotRepository());
+  addTearDown(provider.dispose);
+  await tester.pumpWidget(
+    ChangeNotifierProvider.value(
+      value: provider,
+      child: MaterialApp(home: Scaffold(body: screen)),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return provider;
+}
+
+void main() {
+  testWidgets('feed shows a no-match view, active chips, and recovers', (
+    tester,
+  ) async {
+    final provider = await _pump(tester, const FeedScreen());
+    await provider.applyFilter(
+      const SpotFilter(tags: {'quiet'}, budget: '300_plus_egp', query: 'zzz'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No matching spots'), findsOneWidget);
+    expect(find.text('No spots yet'), findsNothing);
+    expect(find.text('"zzz"'), findsOneWidget);
+    expect(find.widgetWithText(InputChip, 'Quiet'), findsOneWidget);
+    expect(find.widgetWithText(InputChip, '300+ EGP'), findsOneWidget);
+
+    // Removing one chip keeps the others.
+    await tester.tap(find.byTooltip('Remove "zzz"'));
+    await tester.pumpAndSettle();
+    expect(provider.filter.searchTerm, isEmpty);
+    expect(provider.filter.tags, {'quiet'});
+    expect(provider.filter.budget, '300_plus_egp');
+
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    expect(provider.filter.isEmpty, isTrue);
+    expect(find.byType(InputChip), findsNothing);
+    expect(find.byType(SpotCard), findsWidgets);
+  });
+
+  testWidgets('a failed filtered load is an error, not zero matches', (
+    tester,
+  ) async {
+    final repository = _SwitchableRepository();
+    final provider = await _pump(
+      tester,
+      const Column(
+        children: [
+          Expanded(child: FeedScreen()),
+          Expanded(child: ExploreScreen()),
+        ],
+      ),
+      repository: repository,
+    );
+
+    repository.offline = true;
+    await provider.applyFilter(const SpotFilter(tags: {'quiet'}));
+    await tester.pumpAndSettle();
+    expect(find.text('Something went wrong'), findsOneWidget);
+    expect(find.text('Could not load map spots'), findsOneWidget);
+    expect(find.text('No matching spots'), findsNothing);
+    expect(find.text('No spots match'), findsNothing);
+    expect(find.widgetWithText(InputChip, 'Quiet'), findsNWidgets(2));
+
+    repository.offline = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SpotCard), findsNWidgets(1));
+    expect(find.text('Townhouse Bookshop'), findsWidgets);
+  });
+
+  testWidgets('map shows a no-match status that clears the filters', (
+    tester,
+  ) async {
+    final provider = await _pump(tester, const ExploreScreen());
+    int markers() =>
+        tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers.length;
+
+    await provider.applyFilter(const SpotFilter(query: 'nothing here'));
+    await tester.pumpAndSettle();
+    expect(markers(), 0);
+    expect(find.text('No spots match'), findsOneWidget);
+    expect(find.text('No mapped spots yet'), findsNothing);
+
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    expect(provider.filter.isEmpty, isTrue);
+    expect(markers(), sampleSpots.length);
+  });
+}
+
+class _SwitchableRepository extends MockSpotRepository {
+  bool offline = false;
+
+  @override
+  Future<List<Spot>> listSpots({
+    int limit = 20,
+    DateTime? before,
+    SpotFilter filter = SpotFilter.none,
+  }) {
+    if (offline) throw StateError('offline');
+    return super.listSpots(limit: limit, before: before, filter: filter);
+  }
+}

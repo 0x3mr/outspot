@@ -61,6 +61,17 @@ class _FeedScreenState extends State<FeedScreen> {
         onRetry: () => context.read<SpotProvider>().loadSpots(),
       );
     }
+    if (provider.spots.isEmpty && !provider.filter.isEmpty) {
+      return AppEmptyState(
+        title: 'No matching spots',
+        message:
+            'Nothing matches your search and filters. Remove one or clear '
+            'them all to see every spot.',
+        icon: Icons.search_off_rounded,
+        actionLabel: 'Clear filters',
+        onAction: () => context.read<SpotProvider>().clearFilter(),
+      );
+    }
     return SpotFeedList(
       spots: provider.spots,
       hasMore: provider.hasMore,

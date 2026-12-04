@@ -22,22 +22,27 @@ class AppTagChip extends StatelessWidget {
           shape: StadiumBorder(),
           gradient: AppColors.primaryGradient,
         ),
-        child: FilterChip(
-          label: Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
+        // The chip's Material otherwise fills with the light canvas colour,
+        // hiding the gradient behind the white label.
+        child: Theme(
+          data: Theme.of(context).copyWith(canvasColor: Colors.transparent),
+          child: FilterChip(
+            label: Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
             ),
+            selected: true,
+            onSelected: onSelected,
+            showCheckmark: false,
+            backgroundColor: Colors.transparent,
+            selectedColor: Colors.transparent,
+            side: BorderSide.none,
+            shape: const StadiumBorder(),
           ),
-          selected: true,
-          onSelected: onSelected,
-          showCheckmark: false,
-          backgroundColor: Colors.transparent,
-          selectedColor: Colors.transparent,
-          side: BorderSide.none,
-          shape: const StadiumBorder(),
         ),
       );
     }
