@@ -15,11 +15,12 @@ class SupabaseSpotRepository implements SpotRepository {
       '*, author:profiles!comments_author_id_fkey(*)';
 
   @override
-  Future<List<Spot>> listSpots() async {
-    final rows = await _client
-        .from('spots')
-        .select(_spotSelection)
-        .order('created_at', ascending: false);
+  Future<List<Spot>> listSpots({int limit = 20, DateTime? before}) async {
+    var query = _client.from('spots').select(_spotSelection);
+    if (before != null) {
+      query = query.lt('created_at', before.toUtc().toIso8601String());
+    }
+    final rows = await query.order('created_at', ascending: false).limit(limit);
     return rows.map((row) => Spot.fromMap(row)).toList(growable: false);
   }
 
@@ -60,7 +61,35 @@ class SupabaseSpotRepository implements SpotRepository {
 
   @override
   Future<void> deleteSpot(String id) async {
+    final existing = await _client
+        .from('spots')
+        .select('photo_reference')
+        .eq('id', id)
+        .maybeSingle();
     await _client.from('spots').delete().eq('id', id);
+    final storagePath = _spotImageStoragePath(
+      existing?['photo_reference'] as String?,
+    );
+    if (storagePath != null) {
+      try {
+        await _client.storage.from('spot-images').remove([storagePath]);
+      } catch (_) {
+        // Best-effort cleanup; the spot row is already deleted.
+      }
+    }
+  }
+
+  @override
+  Future<bool> isSpotLiked(String spotId) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return false;
+    final row = await _client
+        .from('spot_likes')
+        .select('spot_id')
+        .eq('spot_id', spotId)
+        .eq('user_id', userId)
+        .maybeSingle();
+    return row != null;
   }
 
   @override
@@ -83,6 +112,19 @@ class SupabaseSpotRepository implements SpotRepository {
         .delete()
         .eq('spot_id', id)
         .eq('user_id', userId);
+  }
+
+  @override
+  Future<bool> isSpotSaved(String spotId) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return false;
+    final row = await _client
+        .from('saved_spots')
+        .select('spot_id')
+        .eq('spot_id', spotId)
+        .eq('user_id', userId)
+        .maybeSingle();
+    return row != null;
   }
 
   @override
@@ -146,6 +188,20 @@ class SupabaseSpotRepository implements SpotRepository {
         .select(_commentSelection)
         .single();
     return Comment.fromMap(row);
+  }
+
+  @override
+  Future<void> deleteComment(String id) async {
+    await _client.from('comments').delete().eq('id', id);
+  }
+
+  String? _spotImageStoragePath(String? photoReference) {
+    if (photoReference == null || photoReference.isEmpty) return null;
+    const marker = '/storage/v1/object/public/spot-images/';
+    final index = photoReference.indexOf(marker);
+    if (index == -1) return null;
+    final path = photoReference.substring(index + marker.length);
+    return path.isEmpty ? null : Uri.decodeComponent(path);
   }
 
   String _requireUserId() {

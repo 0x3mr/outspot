@@ -2,7 +2,7 @@ import '../../models/comment.dart';
 import '../../models/spot.dart';
 
 abstract class SpotRepository {
-  Future<List<Spot>> listSpots();
+  Future<List<Spot>> listSpots({int limit = 20, DateTime? before});
 
   Future<Spot?> getSpot(String id);
 
@@ -12,9 +12,13 @@ abstract class SpotRepository {
 
   Future<void> deleteSpot(String id);
 
+  Future<bool> isSpotLiked(String spotId);
+
   Future<void> likeSpot(String id);
 
   Future<void> unlikeSpot(String id);
+
+  Future<bool> isSpotSaved(String spotId);
 
   Future<void> saveSpot(String id);
 
@@ -25,4 +29,6 @@ abstract class SpotRepository {
   Future<List<Comment>> listComments(String spotId);
 
   Future<Comment> addComment(Comment comment);
+
+  Future<void> deleteComment(String id);
 }

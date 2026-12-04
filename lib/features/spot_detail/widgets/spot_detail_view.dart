@@ -1,54 +1,458 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
 
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/navigation/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_state_widgets.dart';
 import '../../../core/widgets/app_tag_chip.dart';
 import '../../../data/fixtures/sample_data.dart';
+import '../../../data/repositories/auth_provider.dart';
+import '../../../data/repositories/spot_provider.dart';
+import '../../../data/repositories/spot_repository.dart';
 import '../../../models/comment.dart';
 import '../../../models/spot.dart';
 
-class SpotDetailView extends StatelessWidget {
+class SpotDetailView extends StatefulWidget {
   const SpotDetailView({super.key, required this.spot});
 
   final Spot spot;
 
   @override
+  State<SpotDetailView> createState() => _SpotDetailViewState();
+}
+
+class _SpotDetailViewState extends State<SpotDetailView> {
+  final TextEditingController _commentController = TextEditingController();
+
+  late Spot _spot = widget.spot;
+  List<Comment> _comments = const [];
+  bool _isLoadingComments = false;
+  String? _commentsError;
+  bool _isLiked = false;
+  bool _isSaved = false;
+  bool _isTogglingLike = false;
+  bool _isTogglingSave = false;
+  bool _isSubmittingComment = false;
+  bool _isMutatingSpot = false;
+
+  SpotRepository? get _repository => _maybeRead<SpotRepository>(context);
+  SpotProvider? get _spotProvider => _maybeRead<SpotProvider>(context);
+  AuthProvider? get _authProvider => _maybeWatch<AuthProvider>(context);
+
+  @override
+  void initState() {
+    super.initState();
+    final repo = _maybeRead<SpotRepository>(context);
+    if (repo == null) {
+      _comments = sampleComments
+          .where((c) => c.spotId == widget.spot.id)
+          .toList(growable: false);
+    } else {
+      _isLoadingComments = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadDetailState();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SpotDetailView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.spot.id != oldWidget.spot.id) {
+      _spot = widget.spot;
+      if (_repository == null) {
+        _comments = sampleComments
+            .where((c) => c.spotId == widget.spot.id)
+            .toList(growable: false);
+      } else {
+        _loadDetailState();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadDetailState() async {
+    final repo = _repository;
+    if (repo == null) return;
+    setState(() {
+      _isLoadingComments = true;
+      _commentsError = null;
+    });
+    try {
+      final results = await Future.wait([
+        repo.listComments(_spot.id),
+        repo.isSpotLiked(_spot.id),
+        repo.isSpotSaved(_spot.id),
+        repo.getSpot(_spot.id),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _comments = results[0] as List<Comment>;
+        _isLiked = results[1] as bool;
+        _isSaved = results[2] as bool;
+        final latestSpot = results[3] as Spot?;
+        if (latestSpot != null) _spot = latestSpot;
+        _isLoadingComments = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _commentsError = 'Could not load comments. Please try again.';
+        _isLoadingComments = false;
+      });
+    }
+  }
+
+  Future<void> _loadCommentsOnly() async {
+    final repo = _repository;
+    if (repo == null) return;
+    setState(() {
+      _isLoadingComments = true;
+      _commentsError = null;
+    });
+    try {
+      final comments = await repo.listComments(_spot.id);
+      if (!mounted) return;
+      setState(() {
+        _comments = comments;
+        _isLoadingComments = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _commentsError = 'Could not load comments. Please try again.';
+        _isLoadingComments = false;
+      });
+    }
+  }
+
+  bool _requireSignedIn() {
+    final auth = _maybeRead<AuthProvider>(context);
+    if (auth != null && !auth.canPerformProtectedActions) {
+      Navigator.pushNamed(context, AppRoutes.signIn);
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _toggleLike() async {
+    if (_isTogglingLike) return;
+    final repo = _repository;
+    if (repo == null) {
+      _showNotice('Likes require a repository connection.');
+      return;
+    }
+    if (!_requireSignedIn()) return;
+
+    setState(() => _isTogglingLike = true);
+    try {
+      final provider = _spotProvider;
+      Spot? refreshed;
+      if (_isLiked) {
+        if (provider != null) {
+          refreshed = await provider.unlikeSpot(_spot.id);
+        } else {
+          await repo.unlikeSpot(_spot.id);
+          refreshed = await repo.getSpot(_spot.id);
+        }
+      } else {
+        if (provider != null) {
+          refreshed = await provider.likeSpot(_spot.id);
+        } else {
+          await repo.likeSpot(_spot.id);
+          refreshed = await repo.getSpot(_spot.id);
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _isLiked = !_isLiked;
+        if (refreshed != null) _spot = refreshed;
+      });
+    } catch (_) {
+      if (mounted) _showNotice('Could not update like. Try again.');
+    } finally {
+      if (mounted) setState(() => _isTogglingLike = false);
+    }
+  }
+
+  Future<void> _toggleSave() async {
+    if (_isTogglingSave) return;
+    final repo = _repository;
+    if (repo == null) {
+      _showNotice('Saving requires a repository connection.');
+      return;
+    }
+    if (!_requireSignedIn()) return;
+
+    setState(() => _isTogglingSave = true);
+    try {
+      final provider = _spotProvider;
+      if (_isSaved) {
+        if (provider != null) {
+          await provider.unsaveSpot(_spot.id);
+        } else {
+          await repo.unsaveSpot(_spot.id);
+        }
+      } else {
+        if (provider != null) {
+          await provider.saveSpot(_spot.id);
+        } else {
+          await repo.saveSpot(_spot.id);
+        }
+      }
+      if (!mounted) return;
+      setState(() => _isSaved = !_isSaved);
+    } catch (_) {
+      if (mounted) _showNotice('Could not update saved places. Try again.');
+    } finally {
+      if (mounted) setState(() => _isTogglingSave = false);
+    }
+  }
+
+  Future<void> _submitComment() async {
+    if (_isSubmittingComment) return;
+    final repo = _repository;
+    if (repo == null) return;
+    if (!_requireSignedIn()) return;
+
+    final trimmed = _commentController.text.trim();
+    if (trimmed.isEmpty) {
+      _showNotice('Enter a comment before sending.');
+      return;
+    }
+
+    final auth = _maybeRead<AuthProvider>(context);
+    final author = auth?.profile ?? sampleProfile;
+
+    setState(() => _isSubmittingComment = true);
+    try {
+      final created = await repo.addComment(
+        Comment(
+          id: 'comment-${DateTime.now().microsecondsSinceEpoch}',
+          spotId: _spot.id,
+          author: author,
+          text: trimmed,
+          createdAt: DateTime.now().toUtc(),
+        ),
+      );
+      if (!mounted) return;
+      _commentController.clear();
+      setState(() {
+        _comments = [..._comments, created];
+        _commentsError = null;
+      });
+    } catch (_) {
+      if (mounted) _showNotice('Could not post comment. Try again.');
+    } finally {
+      if (mounted) setState(() => _isSubmittingComment = false);
+    }
+  }
+
+  Future<void> _deleteComment(Comment comment) async {
+    final repo = _repository;
+    if (repo == null) return;
+    try {
+      await repo.deleteComment(comment.id);
+      if (!mounted) return;
+      setState(() {
+        _comments = _comments
+            .where((item) => item.id != comment.id)
+            .toList(growable: false);
+      });
+    } catch (_) {
+      if (mounted) _showNotice('Could not delete comment.');
+    }
+  }
+
+  Future<void> _editSpot() async {
+    if (_isMutatingSpot) return;
+    final repo = _repository;
+    if (repo == null || !_requireSignedIn()) return;
+
+    final placeController = TextEditingController(text: _spot.placeName ?? '');
+    final captionController = TextEditingController(text: _spot.caption);
+    final tagsController = TextEditingController(text: _spot.tags.join(', '));
+    final budgetController = TextEditingController(
+      text: _spot.budgetLabel ?? '',
+    );
+
+    final updated = await showDialog<Spot>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit spot'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: placeController,
+                decoration: const InputDecoration(labelText: 'Place name'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: captionController,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Caption'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: tagsController,
+                decoration: const InputDecoration(
+                  labelText: 'Tags (comma-separated)',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: budgetController,
+                decoration: const InputDecoration(labelText: 'Budget label'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final caption = captionController.text.trim();
+              if (caption.isEmpty) return;
+              final place = placeController.text.trim();
+              final budget = budgetController.text.trim();
+              final tags = tagsController.text
+                  .split(',')
+                  .map((tag) => tag.trim())
+                  .where((tag) => tag.isNotEmpty)
+                  .toList(growable: false);
+              Navigator.pop(
+                dialogContext,
+                Spot(
+                  id: _spot.id,
+                  author: _spot.author,
+                  caption: caption,
+                  createdAt: _spot.createdAt,
+                  placeName: place.isEmpty ? null : place,
+                  latitude: _spot.latitude,
+                  longitude: _spot.longitude,
+                  photoReference: _spot.photoReference,
+                  tags: tags,
+                  budgetLabel: budget.isEmpty ? null : budget,
+                  likeCount: _spot.likeCount,
+                ),
+              );
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    placeController.dispose();
+    captionController.dispose();
+    tagsController.dispose();
+    budgetController.dispose();
+
+    if (updated == null || !mounted) return;
+    setState(() => _isMutatingSpot = true);
+    try {
+      final provider = _spotProvider;
+      final savedSpot = provider != null
+          ? await provider.editSpot(updated)
+          : await repo.editSpot(updated);
+      if (!mounted) return;
+      setState(() => _spot = savedSpot);
+      _showNotice('Spot updated');
+    } catch (_) {
+      if (mounted) _showNotice('Could not update spot. Try again.');
+    } finally {
+      if (mounted) setState(() => _isMutatingSpot = false);
+    }
+  }
+
+  Future<void> _deleteSpot() async {
+    if (_isMutatingSpot) return;
+    final repo = _repository;
+    if (repo == null || !_requireSignedIn()) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete spot?'),
+        content: const Text(
+          'This removes the spot and its comments permanently.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    setState(() => _isMutatingSpot = true);
+    try {
+      final provider = _spotProvider;
+      if (provider != null) {
+        await provider.deleteSpot(_spot.id);
+      } else {
+        await repo.deleteSpot(_spot.id);
+      }
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isMutatingSpot = false);
+        _showNotice('Could not delete spot. Try again.');
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // Filter sample comments for this specific spot
-    final spotComments = sampleComments
-        .where((c) => c.spotId == spot.id)
-        .toList();
+    final auth = _authProvider;
+    final currentUserId = auth?.profile?.id;
+    final isOwner =
+        auth != null &&
+        auth.canPerformProtectedActions &&
+        currentUserId != null &&
+        currentUserId == _spot.author.id;
 
     return ListView(
       padding: AppSpacing.pageFor(MediaQuery.sizeOf(context).width),
       children: [
-        // 1. Photo Banner with Fallback & Overlay Badges
         _buildPhotoHeader(context),
         const SizedBox(height: AppSpacing.md),
-
-        // 2. Spot Details Card (Location, Author, Caption, Tags)
-        _buildSpotInfoCard(context),
+        _buildSpotInfoCard(context, isOwner: isOwner),
         const SizedBox(height: AppSpacing.md),
-
-        // 3. Social Action Bar (Like, Save, Comment, Share)
         _buildSocialActionBar(context),
         const SizedBox(height: AppSpacing.lg),
-
-        // 4. Comments Section & Mock Input Field
-        _buildCommentsSection(context, spotComments),
+        _buildCommentsSection(context, currentUserId: currentUserId),
       ],
     );
   }
 
-  // --- Helper Widget 1: Photo Header ---
   Widget _buildPhotoHeader(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Stack(
         children: [
           _buildPhoto(context),
-          if (spot.budgetLabel != null)
+          if (_spot.budgetLabel != null)
             Positioned(
               bottom: AppSpacing.sm,
               left: AppSpacing.sm,
@@ -69,7 +473,7 @@ class SpotDetailView extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      spot.budgetLabel!,
+                      _spot.budgetLabel!,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -86,10 +490,11 @@ class SpotDetailView extends StatelessWidget {
   }
 
   Widget _buildPhoto(BuildContext context) {
-    if (spot.photoReference != null && spot.photoReference!.isNotEmpty) {
-      if (spot.photoReference!.startsWith('http')) {
+    final photoRef = _spot.photoReference;
+    if (photoRef != null && photoRef.isNotEmpty) {
+      if (photoRef.startsWith('http')) {
         return Image.network(
-          spot.photoReference!,
+          photoRef,
           height: 240,
           width: double.infinity,
           fit: BoxFit.cover,
@@ -97,7 +502,7 @@ class SpotDetailView extends StatelessWidget {
         );
       }
       return Image.asset(
-        spot.photoReference!,
+        photoRef,
         height: 240,
         width: double.infinity,
         fit: BoxFit.cover,
@@ -172,8 +577,7 @@ class SpotDetailView extends StatelessWidget {
     );
   }
 
-  // --- Helper Widget 2: Spot Info Card ---
-  Widget _buildSpotInfoCard(BuildContext context) {
+  Widget _buildSpotInfoCard(BuildContext context, {required bool isOwner}) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -185,38 +589,50 @@ class SpotDetailView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Location / Place Title
-          if (spot.placeName != null) ...[
+          if (_spot.placeName != null || isOwner) ...[
             Row(
               children: [
-                const Icon(
-                  Icons.location_on_rounded,
-                  size: 22,
-                  color: AppColors.electricPurple,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    spot.placeName!,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.midnightInk,
+                if (_spot.placeName != null) ...[
+                  const Icon(
+                    Icons.location_on_rounded,
+                    size: 22,
+                    color: AppColors.electricPurple,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      _spot.placeName!,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.midnightInk,
+                      ),
                     ),
                   ),
-                ),
+                ] else
+                  const Spacer(),
+                if (isOwner) ...[
+                  IconButton(
+                    tooltip: 'Edit spot',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: _isMutatingSpot ? null : _editSpot,
+                  ),
+                  IconButton(
+                    tooltip: 'Delete spot',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: _isMutatingSpot ? null : _deleteSpot,
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
           ],
-
-          // Author / Profile Row
           Row(
             children: [
               CircleAvatar(
                 radius: 16,
                 backgroundColor: AppColors.softLavender,
                 child: Text(
-                  spot.author.username.characters.first.toUpperCase(),
+                  _spot.author.username.characters.first.toUpperCase(),
                   style: const TextStyle(
                     color: AppColors.deepViolet,
                     fontWeight: FontWeight.w800,
@@ -229,14 +645,14 @@ class SpotDetailView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    spot.author.displayName ?? 'Unknown',
+                    _spot.author.displayName ?? 'Unknown',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: AppColors.midnightInk,
                     ),
                   ),
                   Text(
-                    '@${spot.author.username}',
+                    '@${_spot.author.username}',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: AppColors.slateGray,
                     ),
@@ -246,23 +662,19 @@ class SpotDetailView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-
-          // Full Caption (untruncated in detail view)
           Text(
-            spot.caption,
+            _spot.caption,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
               color: AppColors.midnightInk.withValues(alpha: 0.9),
               height: 1.5,
             ),
           ),
-
-          // Tags
-          if (spot.tags.isNotEmpty) ...[
+          if (_spot.tags.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
             Wrap(
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
-              children: [for (final tag in spot.tags) AppTagChip(label: tag)],
+              children: [for (final tag in _spot.tags) AppTagChip(label: tag)],
             ),
           ],
         ],
@@ -270,7 +682,6 @@ class SpotDetailView extends StatelessWidget {
     );
   }
 
-  // --- Helper Widget 3: Social Action Bar ---
   Widget _buildSocialActionBar(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -285,42 +696,38 @@ class SpotDetailView extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          // Like Action Button (Mock)
           _SocialActionButton(
-            icon: Icons.favorite_border_rounded,
-            label: '${spot.likeCount ?? 0}',
-            onTap: () => _showMockNotice(context, 'Likes will sync in Phase 2'),
+            icon: _isLiked
+                ? Icons.favorite_rounded
+                : Icons.favorite_border_rounded,
+            label: '${_spot.likeCount ?? 0}',
+            color: _isLiked ? AppColors.electricPurple : AppColors.midnightInk,
+            onTap: _isTogglingLike ? null : _toggleLike,
           ),
-
-          // Save / Bookmark Button (Mock)
           _SocialActionButton(
-            icon: Icons.bookmark_border_rounded,
-            label: 'Save',
-            onTap: () =>
-                _showMockNotice(context, 'Saving will sync in Phase 2'),
+            icon: _isSaved
+                ? Icons.bookmark_rounded
+                : Icons.bookmark_border_rounded,
+            label: _isSaved ? 'Saved' : 'Save',
+            color: _isSaved ? AppColors.electricPurple : AppColors.midnightInk,
+            onTap: _isTogglingSave ? null : _toggleSave,
           ),
-
-          // Comment Action Button (Mock)
           _SocialActionButton(
             icon: Icons.chat_bubble_outline_rounded,
-            label: 'Comment',
-            onTap: () =>
-                _showMockNotice(context, 'Comments will sync in Phase 2'),
+            label: '${_comments.length}',
+            onTap: null,
           ),
-
-          // Share Action Button (Mock)
           _SocialActionButton(
             icon: Icons.share_outlined,
             label: 'Share',
-            onTap: () => _showMockNotice(context, 'Sharing available soon'),
+            onTap: () => _showNotice('Sharing available soon'),
           ),
         ],
       ),
     );
   }
 
-  // Helper notice snackbar for mock actions
-  void _showMockNotice(BuildContext context, String message) {
+  void _showNotice(String message) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -331,8 +738,11 @@ class SpotDetailView extends StatelessWidget {
     );
   }
 
-  // --- Helper Widget 4: Comments Section ---
-  Widget _buildCommentsSection(BuildContext context, List<Comment> comments) {
+  Widget _buildCommentsSection(
+    BuildContext context, {
+    required String? currentUserId,
+  }) {
+    final hasRepo = _repository != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -353,7 +763,7 @@ class SpotDetailView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                '${comments.length}',
+                '${_comments.length}',
                 style: const TextStyle(
                   color: AppColors.deepViolet,
                   fontSize: 12,
@@ -364,9 +774,14 @@ class SpotDetailView extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
-
-        // List of Comments or Empty Notice
-        if (comments.isEmpty)
+        if (_isLoadingComments)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_commentsError != null)
+          AppErrorState(message: _commentsError!, onRetry: _loadCommentsOnly)
+        else if (_comments.isEmpty)
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
             width: double.infinity,
@@ -383,7 +798,7 @@ class SpotDetailView extends StatelessWidget {
         else
           Column(
             children: [
-              for (final comment in comments)
+              for (final comment in _comments)
                 Container(
                   margin: const EdgeInsets.only(bottom: AppSpacing.xs),
                   padding: const EdgeInsets.all(AppSpacing.md),
@@ -413,13 +828,25 @@ class SpotDetailView extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              '@${comment.author.username}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                                color: AppColors.midnightInk,
-                              ),
+                            Row(
+                              children: [
+                                Text(
+                                  '@${comment.author.username}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                    color: AppColors.midnightInk,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Text(
+                                  _formatCommentTime(comment.createdAt),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.slateGray,
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -432,52 +859,77 @@ class SpotDetailView extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (hasRepo &&
+                          currentUserId != null &&
+                          currentUserId == comment.author.id)
+                        IconButton(
+                          tooltip: 'Delete comment',
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                          onPressed: () => _deleteComment(comment),
+                        ),
                     ],
                   ),
                 ),
             ],
           ),
-
         const SizedBox(height: AppSpacing.md),
-
-        // Mock Comment Input Box
-        TextField(
-          enabled: false, // Disabled in Phase 1
-          decoration: InputDecoration(
-            hintText: 'Comments will be enabled in Phase 2...',
-            filled: true,
-            fillColor: AppColors.surfaceWhite,
-            prefixIcon: const Icon(Icons.mode_comment_outlined, size: 20),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _commentController,
+                enabled: hasRepo && !_isSubmittingComment,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _submitComment(),
+                decoration: InputDecoration(
+                  hintText: hasRepo
+                      ? 'Add a comment...'
+                      : 'Comments unavailable in static preview',
+                  filled: true,
+                  fillColor: AppColors.surfaceWhite,
+                  prefixIcon: const Icon(Icons.mode_comment_outlined, size: 20),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: const BorderSide(color: AppColors.softBorder),
+                  ),
+                  disabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: const BorderSide(color: AppColors.softBorder),
+                  ),
+                ),
+              ),
             ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AppColors.softBorder),
-            ),
-            disabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AppColors.softBorder),
-            ),
-          ),
+            if (hasRepo) ...[
+              const SizedBox(width: AppSpacing.xs),
+              IconButton.filled(
+                tooltip: 'Post comment',
+                onPressed: _isSubmittingComment ? null : _submitComment,
+                icon: const Icon(Icons.send_rounded),
+              ),
+            ],
+          ],
         ),
       ],
     );
   }
 }
 
-// Sub-widget for social action items
 class _SocialActionButton extends StatelessWidget {
   const _SocialActionButton({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.color = AppColors.midnightInk,
   });
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -488,14 +940,14 @@ class _SocialActionButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: AppColors.midnightInk),
+            Icon(icon, size: 18, color: color),
             const SizedBox(width: 4),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AppColors.midnightInk,
+                color: color,
               ),
             ),
           ],
@@ -503,4 +955,29 @@ class _SocialActionButton extends StatelessWidget {
       ),
     );
   }
+}
+
+T? _maybeRead<T>(BuildContext context) {
+  try {
+    return context.read<T>();
+  } on ProviderNotFoundException {
+    return null;
+  }
+}
+
+T? _maybeWatch<T>(BuildContext context) {
+  try {
+    return context.watch<T>();
+  } on ProviderNotFoundException {
+    return null;
+  }
+}
+
+String _formatCommentTime(DateTime createdAt) {
+  final local = createdAt.toLocal();
+  final month = local.month.toString().padLeft(2, '0');
+  final day = local.day.toString().padLeft(2, '0');
+  final hour = local.hour.toString().padLeft(2, '0');
+  final minute = local.minute.toString().padLeft(2, '0');
+  return '${local.year}-$month-$day $hour:$minute';
 }

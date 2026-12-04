@@ -13,7 +13,13 @@ class MockSpotRepository implements SpotRepository {
   final Set<String> _savedSpotIds;
 
   @override
-  Future<List<Spot>> listSpots() async => _newestFirst(_spots);
+  Future<List<Spot>> listSpots({int limit = 20, DateTime? before}) async {
+    final sorted = _newestFirst(_spots);
+    final filtered = before == null
+        ? sorted
+        : sorted.where((spot) => spot.createdAt.isBefore(before));
+    return List.unmodifiable(filtered.take(limit));
+  }
 
   @override
   Future<List<Spot>> listSavedSpots() async =>
@@ -51,14 +57,26 @@ class MockSpotRepository implements SpotRepository {
   }
 
   @override
+  Future<bool> isSpotLiked(String spotId) async =>
+      _likedSpotIds.contains(spotId);
+
+  @override
   Future<void> likeSpot(String id) async {
-    _likedSpotIds.add(id);
+    if (_likedSpotIds.add(id)) {
+      _adjustLikeCount(id, 1);
+    }
   }
 
   @override
   Future<void> unlikeSpot(String id) async {
-    _likedSpotIds.remove(id);
+    if (_likedSpotIds.remove(id)) {
+      _adjustLikeCount(id, -1);
+    }
   }
+
+  @override
+  Future<bool> isSpotSaved(String spotId) async =>
+      _savedSpotIds.contains(spotId);
 
   @override
   Future<void> saveSpot(String id) async {
@@ -71,12 +89,41 @@ class MockSpotRepository implements SpotRepository {
   }
 
   @override
-  Future<List<Comment>> listComments(String spotId) async =>
-      List.unmodifiable(_comments.where((comment) => comment.spotId == spotId));
+  Future<List<Comment>> listComments(String spotId) async {
+    final matching =
+        _comments.where((comment) => comment.spotId == spotId).toList()
+          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return List.unmodifiable(matching);
+  }
 
   @override
   Future<Comment> addComment(Comment comment) async {
     _comments.add(comment);
     return comment;
+  }
+
+  @override
+  Future<void> deleteComment(String id) async {
+    _comments.removeWhere((comment) => comment.id == id);
+  }
+
+  void _adjustLikeCount(String id, int delta) {
+    final index = _spots.indexWhere((spot) => spot.id == id);
+    if (index == -1) return;
+    final current = _spots[index];
+    final nextCount = ((current.likeCount ?? 0) + delta).clamp(0, 1 << 30);
+    _spots[index] = Spot(
+      id: current.id,
+      author: current.author,
+      caption: current.caption,
+      createdAt: current.createdAt,
+      placeName: current.placeName,
+      latitude: current.latitude,
+      longitude: current.longitude,
+      photoReference: current.photoReference,
+      tags: current.tags,
+      budgetLabel: current.budgetLabel,
+      likeCount: nextCount,
+    );
   }
 }

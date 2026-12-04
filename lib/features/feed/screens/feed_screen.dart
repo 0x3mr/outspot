@@ -34,6 +34,12 @@ class _FeedScreenState extends State<FeedScreen> {
         onRetry: () => context.read<SpotProvider>().loadSpots(),
       );
     }
-    return SpotFeedList(spots: provider.spots);
+    return SpotFeedList(
+      spots: provider.spots,
+      hasMore: provider.hasMore,
+      isLoadingMore: provider.isLoadingMore,
+      onRefresh: () => context.read<SpotProvider>().loadSpots(),
+      onLoadMore: () => context.read<SpotProvider>().loadMoreSpots(),
+    );
   }
 }

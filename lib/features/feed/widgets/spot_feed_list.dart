@@ -7,9 +7,20 @@ import '../../../models/spot.dart';
 import 'spot_card.dart';
 
 class SpotFeedList extends StatelessWidget {
-  const SpotFeedList({super.key, required this.spots});
+  const SpotFeedList({
+    super.key,
+    required this.spots,
+    this.hasMore = false,
+    this.isLoadingMore = false,
+    this.onRefresh,
+    this.onLoadMore,
+  });
 
   final List<Spot> spots;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final Future<void> Function()? onRefresh;
+  final VoidCallback? onLoadMore;
 
   @override
   Widget build(BuildContext context) {
@@ -21,20 +32,43 @@ class SpotFeedList extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
+    final showFooter = hasMore && onLoadMore != null;
+    final list = ListView.builder(
       padding: AppSpacing.pageFor(MediaQuery.sizeOf(context).width),
-      itemCount: spots.length,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-        child: SpotCard(
-          spot: spots[index],
-          onTap: () => Navigator.pushNamed(
-            context,
-            AppRoutes.spotDetail,
-            arguments: spots[index],
+      itemCount: spots.length + (showFooter ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == spots.length) {
+          if (isLoadingMore) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Center(
+              child: OutlinedButton(
+                onPressed: onLoadMore,
+                child: const Text('Load more spots'),
+              ),
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: SpotCard(
+            spot: spots[index],
+            onTap: () => Navigator.pushNamed(
+              context,
+              AppRoutes.spotDetail,
+              arguments: spots[index],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
+
+    if (onRefresh == null) return list;
+    return RefreshIndicator(onRefresh: onRefresh!, child: list);
   }
 }
