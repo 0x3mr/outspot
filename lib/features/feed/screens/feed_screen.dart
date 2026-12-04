@@ -46,6 +46,20 @@ class _FeedScreenState extends State<FeedScreen> {
               ? const LinearProgressIndicator()
               : null,
         ),
+        // A failed refresh or "load more" keeps the spots already shown, so
+        // say so here instead of failing silently.
+        if (provider.error != null && provider.spots.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              horizontal.left,
+              AppSpacing.xs,
+              horizontal.right,
+              0,
+            ),
+            child: _RefreshErrorBanner(
+              onRetry: () => context.read<SpotProvider>().loadSpots(),
+            ),
+          ),
         Expanded(child: _buildResults(context, provider)),
       ],
     );
@@ -78,6 +92,40 @@ class _FeedScreenState extends State<FeedScreen> {
       isLoadingMore: provider.isLoadingMore,
       onRefresh: () => context.read<SpotProvider>().loadSpots(),
       onLoadMore: () => context.read<SpotProvider>().loadMoreSpots(),
+    );
+  }
+}
+
+class _RefreshErrorBanner extends StatelessWidget {
+  const _RefreshErrorBanner({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Material(
+        color: colors.errorContainer,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.sm),
+          child: Row(
+            children: [
+              Icon(Icons.cloud_off_rounded, color: colors.onErrorContainer),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  'Could not update spots. Check your connection.',
+                  style: TextStyle(color: colors.onErrorContainer),
+                ),
+              ),
+              TextButton(onPressed: onRetry, child: const Text('Retry')),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

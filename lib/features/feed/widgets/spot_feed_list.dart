@@ -25,10 +25,24 @@ class SpotFeedList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (spots.isEmpty) {
-      return const AppEmptyState(
+      const empty = AppEmptyState(
         title: 'No spots yet',
         message: 'Check back later or create the first spot in your area.',
         icon: Icons.place_outlined,
+      );
+      if (onRefresh == null) return empty;
+      // Scrollable so an empty feed can still be pulled to refresh.
+      return RefreshIndicator(
+        onRefresh: onRefresh!,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: empty,
+            ),
+          ),
+        ),
       );
     }
 
