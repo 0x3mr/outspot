@@ -99,7 +99,9 @@ class _SpotDetailViewState extends State<SpotDetailView> {
         _isLiked = results[1] as bool;
         _isSaved = results[2] as bool;
         final latestSpot = results[3] as Spot?;
-        if (latestSpot != null) _spot = latestSpot;
+        if (latestSpot != null) {
+          _spot = latestSpot;
+        }
         _isLoadingComments = false;
       });
     } catch (error) {

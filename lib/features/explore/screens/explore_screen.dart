@@ -3,10 +3,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/fixtures/sample_data.dart';
+import '../../../data/repositories/spot_provider.dart';
 import '../../../models/spot.dart';
 import '../widgets/spot_marker_preview.dart';
 
@@ -28,9 +30,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// The currently selected spot (shown in the bottom preview card).
   Spot? _selectedSpot;
 
-  /// Only spots that have valid coordinates.
-  late final List<Spot> _mappableSpots;
-
   /// Centre the map on Cairo, Egypt where the sample data lives.
   static final _defaultCenter = LatLng(30.0370, 31.2270);
   static const _defaultZoom = 12.5;
@@ -38,9 +37,55 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
-    _mappableSpots = sampleSpots
-        .where((s) => s.latitude != null && s.longitude != null)
-        .toList();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final provider = _maybeReadProvider(context);
+      if (provider != null &&
+          provider.spots.isEmpty &&
+          !provider.isLoading &&
+          provider.error == null) {
+        provider.loadSpots();
+      }
+    });
+  }
+
+  SpotProvider? _maybeReadProvider(BuildContext context) {
+    try {
+      return context.read<SpotProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  SpotProvider? _maybeWatchProvider(BuildContext context) {
+    try {
+      return context.watch<SpotProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  bool _hasValidCoordinates(Spot spot) {
+    final lat = spot.latitude;
+    final lng = spot.longitude;
+    if (lat == null || lng == null) return false;
+    return lat.isFinite &&
+        lng.isFinite &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180;
+  }
+
+  Spot? _reconcileSelectedSpot(List<Spot> spots) {
+    final selected = _selectedSpot;
+    if (selected == null) return null;
+    for (final spot in spots) {
+      if (spot.id == selected.id && _hasValidCoordinates(spot)) {
+        return spot;
+      }
+    }
+    return null;
   }
 
   @override
@@ -53,6 +98,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = _maybeWatchProvider(context);
+    final allSpots = provider?.spots ?? sampleSpots;
+    final mappableSpots = allSpots
+        .where(_hasValidCoordinates)
+        .toList(growable: false);
+    final selectedSpot = _reconcileSelectedSpot(mappableSpots);
+    final isLoading = provider?.isLoading ?? false;
+    final error = provider?.error;
+
     return Stack(
       children: [
         // ── Map ──
@@ -78,7 +132,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
 
             // ── Markers ──
-            MarkerLayer(markers: _buildMarkers()),
+            MarkerLayer(markers: _buildMarkers(mappableSpots, selectedSpot)),
 
             // ── Attribution (always visible) ──
             const RichAttributionWidget(
@@ -90,49 +144,39 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ],
         ),
 
-        // ── "Explore" header chip ──
+        // ── "Explore" header chip / status banner ──
         Positioned(
           top: AppSpacing.md,
-          left: 0,
-          right: 0,
+          left: AppSpacing.md,
+          right: AppSpacing.md,
           child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceWhite.withValues(alpha: 0.92),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.softBorder),
-                boxShadow: const [AppColors.subtleCardShadow],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.explore_rounded,
-                    size: 18,
-                    color: AppColors.electricPurple,
+            child: error != null && mappableSpots.isEmpty
+                ? _MapStatusChip(
+                    icon: Icons.error_outline_rounded,
+                    label: 'Could not load map spots',
+                    actionLabel: 'Retry',
+                    onAction: provider?.loadSpots,
+                  )
+                : isLoading && mappableSpots.isEmpty
+                ? const _MapStatusChip(
+                    icon: Icons.hourglass_top_rounded,
+                    label: 'Loading spots...',
+                  )
+                : mappableSpots.isEmpty
+                ? const _MapStatusChip(
+                    icon: Icons.place_outlined,
+                    label: 'No mapped spots yet',
+                  )
+                : const _MapStatusChip(
+                    icon: Icons.explore_rounded,
+                    label: 'Find a spot nearby',
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    'Find a spot nearby',
-                    style: const TextStyle(
-                      color: AppColors.midnightInk,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
 
         // ── Re-centre FAB ──
         Positioned(
-          bottom: _selectedSpot != null ? 200 : AppSpacing.xl,
+          bottom: selectedSpot != null ? 200 : AppSpacing.xl,
           right: AppSpacing.md,
           child: _MapActionButton(
             icon: Icons.my_location_rounded,
@@ -145,14 +189,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
         AnimatedPositioned(
           duration: const Duration(milliseconds: 320),
           curve: Curves.easeOutCubic,
-          bottom: _selectedSpot != null ? 0 : -200,
+          bottom: selectedSpot != null ? 0 : -200,
           left: 0,
           right: 0,
-          child: _selectedSpot != null
-              ? _BottomPreviewCard(
-                  spot: _selectedSpot!,
-                  onClose: _clearSelection,
-                )
+          child: selectedSpot != null
+              ? _BottomPreviewCard(spot: selectedSpot, onClose: _clearSelection)
               : const SizedBox.shrink(),
         ),
       ],
@@ -161,9 +202,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   // ───────────────────────── markers ─────────────────────────
 
-  List<Marker> _buildMarkers() {
-    return _mappableSpots.map((spot) {
-      final isSelected = _selectedSpot?.id == spot.id;
+  List<Marker> _buildMarkers(List<Spot> mappableSpots, Spot? selectedSpot) {
+    return mappableSpots.map((spot) {
+      final isSelected = selectedSpot?.id == spot.id;
 
       return Marker(
         width: 48,
@@ -303,6 +344,63 @@ class _MapActionButton extends StatelessWidget {
 }
 
 /// Preview card that slides up from the bottom when a marker is tapped.
+class _MapStatusChip extends StatelessWidget {
+  const _MapStatusChip({
+    required this.icon,
+    required this.label,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWhite.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.softBorder),
+        boxShadow: const [AppColors.subtleCardShadow],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: AppColors.electricPurple),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.midnightInk,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 28),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(actionLabel!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _BottomPreviewCard extends StatelessWidget {
   const _BottomPreviewCard({required this.spot, required this.onClose});
 

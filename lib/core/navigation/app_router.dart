@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/widgets/app_loading_indicator.dart';
+import '../../core/widgets/app_state_widgets.dart';
+import '../../data/repositories/spot_repository.dart';
 import '../../features/auth/screens/auth_entry_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/create_spot/screens/create_spot_details_screen.dart';
@@ -46,6 +50,9 @@ class AppRouter {
       AppRoutes.spotDetail when settings.arguments is Spot => SpotDetailPage(
         spot: settings.arguments! as Spot,
       ),
+      AppRoutes.spotDetail when settings.arguments is String => SpotDetailPage(
+        spotId: settings.arguments! as String,
+      ),
       AppRoutes.spotDetail => const FeaturePlaceholderScreen(
         title: 'Spot not found',
         message: 'Return to the feed and choose a spot to view its details.',
@@ -60,14 +67,89 @@ class AppRouter {
   }
 }
 
-class SpotDetailPage extends StatelessWidget {
-  const SpotDetailPage({super.key, required this.spot});
+class SpotDetailPage extends StatefulWidget {
+  const SpotDetailPage({super.key, this.spot, this.spotId})
+    : assert(spot != null || spotId != null);
 
-  final Spot spot;
+  final Spot? spot;
+  final String? spotId;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(spot.placeName ?? 'Spot details')),
-    body: SpotDetailView(spot: spot),
-  );
+  State<SpotDetailPage> createState() => _SpotDetailPageState();
+}
+
+class _SpotDetailPageState extends State<SpotDetailPage> {
+  Spot? _spot;
+  bool _isLoading = false;
+  bool _isMissing = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _spot = widget.spot;
+    if (_spot == null && widget.spotId != null) {
+      _isLoading = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadSpotById();
+      });
+    }
+  }
+
+  Future<void> _loadSpotById() async {
+    final id = widget.spotId;
+    if (id == null) return;
+    SpotRepository? repo;
+    try {
+      repo = context.read<SpotRepository>();
+    } catch (_) {
+      repo = null;
+    }
+    if (repo == null) {
+      setState(() {
+        _isLoading = false;
+        _isMissing = true;
+      });
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _error = null;
+      _isMissing = false;
+    });
+    try {
+      final fetched = await repo.getSpot(id);
+      if (!mounted) return;
+      setState(() {
+        _spot = fetched;
+        _isMissing = fetched == null;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Could not load this spot.';
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final spot = _spot;
+    return Scaffold(
+      appBar: AppBar(title: Text(spot?.placeName ?? 'Spot details')),
+      body: _isLoading
+          ? const AppLoadingIndicator(label: 'Loading spot')
+          : _error != null
+          ? AppErrorState(message: _error!, onRetry: _loadSpotById)
+          : _isMissing || spot == null
+          ? const AppEmptyState(
+              title: 'Spot not found',
+              message: 'This spot may have been deleted.',
+              icon: Icons.place_outlined,
+            )
+          : SpotDetailView(spot: spot),
+    );
+  }
 }
