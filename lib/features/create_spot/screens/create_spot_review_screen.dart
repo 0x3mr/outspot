@@ -1,8 +1,18 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/navigation/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_state_widgets.dart';
+import '../../../data/fixtures/sample_data.dart';
+import '../../../data/repositories/auth_provider.dart';
+import '../../../data/repositories/spot_provider.dart';
+import '../../../data/repositories/spot_repository.dart';
+import '../../../models/spot.dart';
 
 class CreateSpotReviewArgs {
   const CreateSpotReviewArgs({
@@ -10,6 +20,8 @@ class CreateSpotReviewArgs {
     required this.caption,
     this.coordinates,
     this.photoReference,
+    this.photoBytes,
+    this.photoFileName,
     this.tags = const [],
     this.budget = 'Not specified',
   });
@@ -18,14 +30,120 @@ class CreateSpotReviewArgs {
   final String caption;
   final LatLng? coordinates;
   final String? photoReference;
+  final Uint8List? photoBytes;
+  final String? photoFileName;
   final List<String> tags;
   final String budget;
 }
 
-class CreateSpotReviewScreen extends StatelessWidget {
+class CreateSpotReviewScreen extends StatefulWidget {
   const CreateSpotReviewScreen({super.key, required this.args});
 
   final CreateSpotReviewArgs args;
+
+  @override
+  State<CreateSpotReviewScreen> createState() => _CreateSpotReviewScreenState();
+}
+
+class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
+  bool _isPublishing = false;
+  String? _publishError;
+
+  CreateSpotReviewArgs get args => widget.args;
+
+  Future<void> _publish() async {
+    if (_isPublishing) return;
+
+    final auth = context.read<AuthProvider>();
+    if (!auth.canPerformProtectedActions) {
+      Navigator.pushNamed(context, AppRoutes.signIn);
+      return;
+    }
+
+    final validationError = _validateArgs();
+    if (validationError != null) {
+      setState(() => _publishError = validationError);
+      return;
+    }
+
+    setState(() {
+      _isPublishing = true;
+      _publishError = null;
+    });
+
+    final repository = context.read<SpotRepository>();
+    final spotProvider = context.read<SpotProvider>();
+    String? uploadedPhotoUrl;
+
+    try {
+      if (args.photoBytes != null) {
+        uploadedPhotoUrl = await repository.uploadSpotPhoto(
+          bytes: args.photoBytes!,
+          fileName: args.photoFileName ?? 'spot.jpg',
+        );
+      } else {
+        uploadedPhotoUrl = args.photoReference;
+      }
+
+      final author = auth.profile ?? sampleProfile;
+      final spot = Spot(
+        id: 'spot-${DateTime.now().microsecondsSinceEpoch}',
+        author: author,
+        placeName: args.placeName.trim(),
+        caption: args.caption.trim(),
+        latitude: args.coordinates!.latitude,
+        longitude: args.coordinates!.longitude,
+        photoReference: uploadedPhotoUrl,
+        tags: args.tags,
+        budgetLabel: args.budget == 'Not specified' ? null : args.budget,
+        createdAt: DateTime.now().toUtc(),
+      );
+
+      await spotProvider.createSpot(spot);
+      if (!mounted) return;
+      setState(() => _isPublishing = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Spot published!'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      Navigator.popUntil(context, (route) => route.isFirst);
+    } catch (_) {
+      if (uploadedPhotoUrl != null && args.photoBytes != null) {
+        try {
+          await repository.deleteSpotPhoto(uploadedPhotoUrl);
+        } catch (_) {
+          // Best-effort cleanup of orphaned storage object.
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _isPublishing = false;
+        _publishError =
+            'Could not publish your spot. Check your connection and try again.';
+      });
+    }
+  }
+
+  String? _validateArgs() {
+    if (args.placeName.trim().isEmpty) {
+      return 'Add a place name before publishing.';
+    }
+    if (args.caption.trim().isEmpty) {
+      return 'Add a caption before publishing.';
+    }
+    if (args.coordinates == null) {
+      return 'Select a location on the map before publishing.';
+    }
+    if (args.photoBytes == null &&
+        (args.photoReference == null || args.photoReference!.trim().isEmpty)) {
+      return 'Add a photo before publishing.';
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,8 +166,6 @@ class CreateSpotReviewScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-
-          // ── Preview Card ──
           Card(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
@@ -61,36 +177,37 @@ class CreateSpotReviewScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Photo Banner
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: Container(
-                      height: 160,
+                      height: 180,
                       width: double.infinity,
                       decoration: BoxDecoration(
                         color: theme.colorScheme.secondaryContainer,
                       ),
                       child: Stack(
-                        alignment: Alignment.center,
+                        fit: StackFit.expand,
                         children: [
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.image,
-                                size: 48,
-                                color: theme.colorScheme.primary,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                args.photoReference ?? 'No photo attached',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
+                          if (args.photoBytes != null)
+                            Image.memory(args.photoBytes!, fit: BoxFit.cover)
+                          else
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.image,
+                                  size: 48,
+                                  color: theme.colorScheme.primary,
                                 ),
-                              ),
-                            ],
-                          ),
-                          // Budget badge overlay
+                                const SizedBox(height: 4),
+                                Text(
+                                  args.photoReference ?? 'No photo attached',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
                           Positioned(
                             bottom: AppSpacing.sm,
                             left: AppSpacing.sm,
@@ -129,8 +246,6 @@ class CreateSpotReviewScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-
-                  // Place name & Coordinates
                   Text(
                     args.placeName,
                     style: theme.textTheme.titleLarge?.copyWith(
@@ -157,12 +272,8 @@ class CreateSpotReviewScreen extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: AppSpacing.md),
-
-                  // Caption
                   Text(args.caption, style: theme.textTheme.bodyMedium),
                   const SizedBox(height: AppSpacing.md),
-
-                  // Budget & Tags summary section
                   Row(
                     children: [
                       Container(
@@ -186,7 +297,6 @@ class CreateSpotReviewScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
-
                   if (args.tags.isNotEmpty)
                     Wrap(
                       spacing: 6,
@@ -213,30 +323,22 @@ class CreateSpotReviewScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (_publishError != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            AppInlineValidationMessage(message: _publishError!),
+          ],
           const SizedBox(height: AppSpacing.xl),
-
-          // ── Publish Action Button ──
-          AppButton(
+          AppSubmitButton(
             label: 'Publish spot',
-            icon: Icons.check_circle_outline,
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Spot published successfully!'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
-              Navigator.popUntil(context, (route) => route.isFirst);
-            },
+            isSubmitting: _isPublishing,
+            onPressed: _publish,
           ),
           const SizedBox(height: AppSpacing.sm),
-
-          // Secondary Edit Details Button
           AppButton(
             label: 'Edit details',
             style: AppButtonStyle.secondary,
             icon: Icons.edit_outlined,
-            onPressed: () => Navigator.pop(context),
+            onPressed: _isPublishing ? null : () => Navigator.pop(context),
           ),
         ],
       ),

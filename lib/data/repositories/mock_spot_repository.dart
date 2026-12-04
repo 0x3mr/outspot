@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../models/comment.dart';
 import '../../models/spot.dart';
 import '../fixtures/sample_data.dart';
@@ -36,6 +38,20 @@ class MockSpotRepository implements SpotRepository {
     }
     return null;
   }
+
+  @override
+  Future<String> uploadSpotPhoto({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    if (bytes.length > 10 * 1024 * 1024) {
+      throw StateError('Photo must be 10 MB or smaller.');
+    }
+    return 'https://mock.outspot.local/spot-images/${DateTime.now().microsecondsSinceEpoch}_$fileName';
+  }
+
+  @override
+  Future<void> deleteSpotPhoto(String photoUrl) async {}
 
   @override
   Future<Spot> createSpot(Spot spot) async {

@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/navigation/app_routes.dart';
@@ -9,7 +12,12 @@ import '../../../core/widgets/app_text_field.dart';
 import 'create_spot_review_screen.dart';
 
 class CreateSpotDetailsScreen extends StatefulWidget {
-  const CreateSpotDetailsScreen({super.key});
+  const CreateSpotDetailsScreen({super.key, this.pickImage});
+
+  final Future<XFile?> Function(ImageSource source)? pickImage;
+
+  @visibleForTesting
+  static Future<XFile?> Function(ImageSource source)? debugPickImage;
 
   @override
   State<CreateSpotDetailsScreen> createState() =>
@@ -40,8 +48,13 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
   ];
 
   String _selectedBudget = 'Not specified';
-  String? _selectedPhoto;
+  Uint8List? _selectedPhotoBytes;
+  String? _selectedPhotoName;
+  bool _isPickingPhoto = false;
   String? _feedback;
+
+  static const int _maxPhotoBytes = 10 * 1024 * 1024;
+  final ImagePicker _imagePicker = ImagePicker();
 
   @override
   void dispose() {
@@ -50,23 +63,55 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
     super.dispose();
   }
 
-  void _pickFromCamera() {
+  Future<void> _pickPhoto(ImageSource source) async {
+    if (_isPickingPhoto) return;
     setState(() {
-      _selectedPhoto = 'camera_photo.jpg';
+      _isPickingPhoto = true;
       _feedback = null;
     });
-  }
-
-  void _pickFromGallery() {
-    setState(() {
-      _selectedPhoto = 'gallery_photo.jpg';
-      _feedback = null;
-    });
+    try {
+      final picker = widget.pickImage ?? CreateSpotDetailsScreen.debugPickImage;
+      final XFile? picked = picker != null
+          ? await picker(source)
+          : await _imagePicker.pickImage(
+              source: source,
+              maxWidth: 1920,
+              imageQuality: 85,
+            );
+      if (!mounted || picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        setState(() => _feedback = 'Selected photo is empty. Try another.');
+        return;
+      }
+      if (bytes.length > _maxPhotoBytes) {
+        setState(
+          () => _feedback =
+              'Photo is too large (max 10 MB). Choose a smaller image.',
+        );
+        return;
+      }
+      setState(() {
+        _selectedPhotoBytes = bytes;
+        _selectedPhotoName = picked.name;
+        _feedback = null;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _feedback = 'Could not access photo. Check permissions.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isPickingPhoto = false);
+    }
   }
 
   void _removePhoto() {
     setState(() {
-      _selectedPhoto = null;
+      _selectedPhotoBytes = null;
+      _selectedPhotoName = null;
     });
   }
 
@@ -204,54 +249,56 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
   }
 
   Widget _buildPhotoSection(BuildContext context) {
-    if (_selectedPhoto != null) {
-      return Container(
-        height: 180,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.secondaryContainer,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
-            width: 1.5,
-          ),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.image,
-                  size: 52,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  _selectedPhoto!,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  'Photo ready to upload',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+    if (_selectedPhotoBytes != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: SizedBox(
+              height: 200,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.memory(_selectedPhotoBytes!, fit: BoxFit.cover),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: IconButton.filledTonal(
+                      tooltip: 'Remove photo',
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: _removePhoto,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: IconButton.filledTonal(
-                tooltip: 'Remove photo',
-                icon: const Icon(Icons.close, size: 18),
-                onPressed: _removePhoto,
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _isPickingPhoto
+                      ? null
+                      : () => _pickPhoto(ImageSource.camera),
+                  icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                  label: const Text('Retake'),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _isPickingPhoto
+                      ? null
+                      : () => _pickPhoto(ImageSource.gallery),
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: const Text('Replace'),
+                ),
+              ),
+            ],
+          ),
+        ],
       );
     }
 
@@ -289,7 +336,9 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _pickFromCamera,
+                  onPressed: _isPickingPhoto
+                      ? null
+                      : () => _pickPhoto(ImageSource.camera),
                   icon: const Icon(Icons.camera_alt_outlined, size: 18),
                   label: const Text('Take Photo'),
                 ),
@@ -297,7 +346,9 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _pickFromGallery,
+                  onPressed: _isPickingPhoto
+                      ? null
+                      : () => _pickPhoto(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library_outlined, size: 18),
                   label: const Text('Choose from Gallery'),
                 ),
@@ -311,6 +362,10 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
 
   void _preview() {
     if (!_formKey.currentState!.validate()) return;
+    if (_selectedPhotoBytes == null) {
+      setState(() => _feedback = 'Please add a photo of your spot.');
+      return;
+    }
 
     final coordinates = ModalRoute.of(context)?.settings.arguments as LatLng?;
 
@@ -321,7 +376,9 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
         placeName: _placeNameController.text.trim(),
         caption: _captionController.text.trim(),
         coordinates: coordinates,
-        photoReference: _selectedPhoto,
+        photoReference: _selectedPhotoName,
+        photoBytes: _selectedPhotoBytes,
+        photoFileName: _selectedPhotoName,
         tags: _selectedTags.toList(),
         budget: _selectedBudget,
       ),

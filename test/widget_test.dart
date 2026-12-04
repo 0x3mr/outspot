@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:outspot/app/outspot_app.dart';
 import 'package:outspot/data/repositories/auth_provider.dart';
 import 'package:outspot/data/repositories/auth_repository.dart';
@@ -8,6 +11,7 @@ import 'package:outspot/core/navigation/app_routes.dart';
 import 'package:outspot/data/repositories/mock_spot_repository.dart';
 import 'package:outspot/data/repositories/spot_provider.dart';
 import 'package:outspot/data/repositories/spot_repository.dart';
+import 'package:outspot/features/create_spot/screens/create_spot_details_screen.dart';
 import 'package:outspot/features/create_spot/screens/create_spot_location_screen.dart';
 import 'package:outspot/features/navigation/main_navigation_shell.dart';
 import 'package:outspot/features/shared/feature_placeholder_screen.dart';
@@ -123,6 +127,26 @@ void main() {
   testWidgets(
     'photo selection, required place name, and caption form validation',
     (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final pngBytes = Uint8List.fromList(<int>[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, //
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+        0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+        0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+        0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+        0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+        0x42, 0x60, 0x82,
+      ]);
+      CreateSpotDetailsScreen.debugPickImage = (_) async =>
+          XFile.fromData(pngBytes, name: 'camera.png', mimeType: 'image/png');
+      addTearDown(() => CreateSpotDetailsScreen.debugPickImage = null);
+
       await tester.pumpWidget(_testApp());
       await tester.tap(find.text('Explore the preview'));
       await tester.pumpAndSettle();
@@ -140,12 +164,17 @@ void main() {
       // Select a photo and verify preview appears
       await tester.tap(find.text('Take Photo'));
       await tester.pumpAndSettle();
-      expect(find.text('Photo ready to upload'), findsOneWidget);
+      expect(find.text('Replace'), findsOneWidget);
 
       // Remove photo and verify return to empty state
       await tester.tap(find.byTooltip('Remove photo'));
       await tester.pumpAndSettle();
       expect(find.text('No photo selected yet'), findsOneWidget);
+
+      // Re-select photo for preview/publish
+      await tester.tap(find.text('Take Photo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Replace'), findsOneWidget);
 
       // Enter caption only, leaving place name empty
       await tester.enterText(
@@ -155,15 +184,15 @@ void main() {
       await tester.pumpAndSettle();
 
       // Scroll down and tap preview without place name -> triggers required place name error
-      await tester.drag(find.byType(ListView), const Offset(0, -600));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Preview spot'));
       await tester.tap(find.text('Preview spot'));
       await tester.pumpAndSettle();
       expect(find.text('Add a name for your spot'), findsOneWidget);
 
       // Scroll back up to fill in required place name
-      await tester.drag(find.byType(ListView), const Offset(0, 600));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.widgetWithText(TextFormField, 'Place name'),
+      );
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Place name'),
         'Cairo Sky Garden',
@@ -171,8 +200,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Scroll down to tags & budget
-      await tester.drag(find.byType(ListView), const Offset(0, -300));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Peaceful'));
 
       // Select tags from vocabulary
       await tester.tap(find.text('Peaceful'));
@@ -180,12 +208,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Select budget choice
+      await tester.ensureVisible(find.text('Under 100 EGP'));
       await tester.tap(find.text('Under 100 EGP'));
       await tester.pumpAndSettle();
 
       // Scroll remaining distance to preview button and tap it
-      await tester.drag(find.byType(ListView), const Offset(0, -300));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Preview spot'));
       await tester.tap(find.text('Preview spot'));
       await tester.pumpAndSettle();
 
@@ -206,15 +234,13 @@ void main() {
       expect(find.text('Under 100 EGP'), findsOneWidget);
 
       // Re-enter review screen and publish spot
-      await tester.drag(find.byType(ListView), const Offset(0, -300));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Preview spot'));
       await tester.tap(find.text('Preview spot'));
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView).last, const Offset(0, -300));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Publish spot'));
       await tester.tap(find.text('Publish spot'));
       await tester.pumpAndSettle();
-      expect(find.text('Spot published successfully!'), findsOneWidget);
+      expect(find.text('Spot published!'), findsOneWidget);
     },
   );
 

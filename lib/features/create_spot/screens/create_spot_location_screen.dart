@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/navigation/app_routes.dart';
@@ -8,9 +9,14 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_page_padding.dart';
 
 class CreateSpotLocationScreen extends StatefulWidget {
-  const CreateSpotLocationScreen({super.key, this.initialLocation});
+  const CreateSpotLocationScreen({
+    super.key,
+    this.initialLocation,
+    this.locateUser,
+  });
 
   final LatLng? initialLocation;
+  final Future<LatLng?> Function()? locateUser;
 
   @override
   State<CreateSpotLocationScreen> createState() =>
@@ -28,6 +34,56 @@ class _CreateSpotLocationScreenState extends State<CreateSpotLocationScreen> {
   late LatLng _selectedLocation;
   bool _initialized = false;
   bool _isMoving = false;
+  bool _isLocating = false;
+
+  Future<void> _centerOnMyLocation() async {
+    if (_isLocating) return;
+    setState(() => _isLocating = true);
+    try {
+      LatLng? current;
+      if (widget.locateUser != null) {
+        current = await widget.locateUser!();
+      } else {
+        final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+        if (!serviceEnabled) {
+          _showLocationMessage(
+            'Location services are off. Pan the map to place the pin manually.',
+          );
+          return;
+        }
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.denied ||
+            permission == LocationPermission.deniedForever) {
+          _showLocationMessage(
+            'Location permission denied. You can still move the pin manually.',
+          );
+          return;
+        }
+        final position = await Geolocator.getCurrentPosition();
+        current = LatLng(position.latitude, position.longitude);
+      }
+      if (!mounted || current == null) return;
+      _mapController.move(current, _initialZoom);
+      setState(() => _selectedLocation = current!);
+    } catch (_) {
+      if (mounted) {
+        _showLocationMessage(
+          'Could not get your location. Pan the map manually instead.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLocating = false);
+    }
+  }
+
+  void _showLocationMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   void didChangeDependencies() {
@@ -175,6 +231,25 @@ class _CreateSpotLocationScreenState extends State<CreateSpotLocationScreen> {
                             ),
                           ],
                         ),
+                      ),
+                    ),
+                    // 4. Optional "Center on my location" button
+                    Positioned(
+                      bottom: AppSpacing.md,
+                      right: AppSpacing.md,
+                      child: FloatingActionButton.small(
+                        heroTag: 'center-my-location',
+                        tooltip: 'Center on my location',
+                        onPressed: _isLocating ? null : _centerOnMyLocation,
+                        child: _isLocating
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.my_location),
                       ),
                     ),
                   ],

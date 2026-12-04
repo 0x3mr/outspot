@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/comment.dart';
@@ -32,6 +34,43 @@ class SupabaseSpotRepository implements SpotRepository {
         .eq('id', id)
         .maybeSingle();
     return row == null ? null : Spot.fromMap(row);
+  }
+
+  @override
+  Future<String> uploadSpotPhoto({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    const maxBytes = 10 * 1024 * 1024;
+    if (bytes.isEmpty) {
+      throw StateError('Selected photo is empty.');
+    }
+    if (bytes.length > maxBytes) {
+      throw StateError('Photo must be 10 MB or smaller.');
+    }
+    final userId = _requireUserId();
+    final ext = _normalizedImageExtension(fileName);
+    final contentType = switch (ext) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'image/jpeg',
+    };
+    final path = '$userId/${DateTime.now().microsecondsSinceEpoch}.$ext';
+    await _client.storage
+        .from('spot-images')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: false),
+        );
+    return _client.storage.from('spot-images').getPublicUrl(path);
+  }
+
+  @override
+  Future<void> deleteSpotPhoto(String photoUrl) async {
+    final storagePath = _spotImageStoragePath(photoUrl);
+    if (storagePath == null) return;
+    await _client.storage.from('spot-images').remove([storagePath]);
   }
 
   @override
@@ -193,6 +232,18 @@ class SupabaseSpotRepository implements SpotRepository {
   @override
   Future<void> deleteComment(String id) async {
     await _client.from('comments').delete().eq('id', id);
+  }
+
+  String _normalizedImageExtension(String fileName) {
+    final dot = fileName.lastIndexOf('.');
+    if (dot == -1 || dot == fileName.length - 1) return 'jpg';
+    final ext = fileName.substring(dot + 1).toLowerCase();
+    return switch (ext) {
+      'png' => 'png',
+      'webp' => 'webp',
+      'jpeg' || 'jpg' => 'jpg',
+      _ => 'jpg',
+    };
   }
 
   String? _spotImageStoragePath(String? photoReference) {

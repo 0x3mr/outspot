@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../models/comment.dart';
 import '../../models/spot.dart';
 
@@ -5,6 +7,13 @@ abstract class SpotRepository {
   Future<List<Spot>> listSpots({int limit = 20, DateTime? before});
 
   Future<Spot?> getSpot(String id);
+
+  Future<String> uploadSpotPhoto({
+    required Uint8List bytes,
+    required String fileName,
+  });
+
+  Future<void> deleteSpotPhoto(String photoUrl);
 
   Future<Spot> createSpot(Spot spot);
 

@@ -1,0 +1,241 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:outspot/core/widgets/app_state_widgets.dart';
+import 'package:outspot/data/repositories/auth_provider.dart';
+import 'package:outspot/data/repositories/auth_repository.dart';
+import 'package:outspot/data/repositories/mock_auth_repository.dart';
+import 'package:outspot/data/repositories/mock_spot_repository.dart';
+import 'package:outspot/data/repositories/spot_provider.dart';
+import 'package:outspot/data/repositories/spot_repository.dart';
+import 'package:outspot/features/create_spot/screens/create_spot_details_screen.dart';
+import 'package:outspot/features/create_spot/screens/create_spot_location_screen.dart';
+import 'package:outspot/features/create_spot/screens/create_spot_review_screen.dart';
+import 'package:outspot/models/spot.dart';
+import 'package:provider/provider.dart';
+
+final _samplePngBytes = Uint8List.fromList(<int>[
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, //
+  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+  0x42, 0x60, 0x82,
+]);
+
+void main() {
+  testWidgets(
+    'location screen updates coordinates from locateUser and keeps manual confirm',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CreateSpotLocationScreen(
+            locateUser: () async => const LatLng(31.2001, 29.9187),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byTooltip('Center on my location'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('31.2001°, 29.9187°'), findsOneWidget);
+      expect(find.text('Confirm location'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'details screen requires a photo, preserves fields on cancel, and previews picked image',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var returnNull = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CreateSpotDetailsScreen(
+            pickImage: (_) async => returnNull
+                ? null
+                : XFile.fromData(
+                    _samplePngBytes,
+                    name: 'spot.png',
+                    mimeType: 'image/png',
+                  ),
+          ),
+        ),
+      );
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Place name'),
+        'Quiet Rooftop',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Caption'),
+        'Breezy sunset view.',
+      );
+      await tester.pumpAndSettle();
+
+      // Cancel picker -> form fields remain intact
+      await tester.tap(find.text('Choose from Gallery'));
+      await tester.pumpAndSettle();
+      expect(find.text('Quiet Rooftop'), findsOneWidget);
+      expect(find.text('Breezy sunset view.'), findsOneWidget);
+
+      // Submitting without photo shows inline validation
+      await tester.ensureVisible(find.text('Preview spot'));
+      await tester.tap(find.text('Preview spot'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please add a photo of your spot.'), findsOneWidget);
+
+      // Picking a photo shows Image.memory preview and Replace/Retake controls
+      returnNull = false;
+      await tester.ensureVisible(find.text('Choose from Gallery'));
+      await tester.tap(find.text('Choose from Gallery'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('Replace'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'review screen validates, prevents double-taps, and cleans up photo on insert failure',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repo = _TrackingSpotRepository();
+      final authRepo = MockAuthRepository();
+      await authRepo.signIn(email: 'outspot@example.com', password: 'password');
+
+      // 1. Invalid args (missing coordinates) does not call upload or create
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<AuthRepository>.value(value: authRepo),
+            ChangeNotifierProvider(create: (_) => AuthProvider(authRepo)),
+            Provider<SpotRepository>.value(value: repo),
+            ChangeNotifierProvider(create: (_) => SpotProvider(repo)),
+          ],
+          child: MaterialApp(
+            home: CreateSpotReviewScreen(
+              args: CreateSpotReviewArgs(
+                placeName: 'Missing Coords',
+                caption: 'Test caption',
+                photoBytes: _samplePngBytes,
+                photoFileName: 'spot.png',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Publish spot'));
+      await tester.tap(find.text('Publish spot'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Select a location on the map before publishing.'),
+        findsOneWidget,
+      );
+      expect(repo.uploadCount, 0);
+      expect(repo.createCount, 0);
+
+      // 2. Database failure after upload deletes the uploaded photo
+      repo.failCreate = true;
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<AuthRepository>.value(value: authRepo),
+            ChangeNotifierProvider(create: (_) => AuthProvider(authRepo)),
+            Provider<SpotRepository>.value(value: repo),
+            ChangeNotifierProvider(create: (_) => SpotProvider(repo)),
+          ],
+          child: MaterialApp(
+            home: CreateSpotReviewScreen(
+              args: CreateSpotReviewArgs(
+                placeName: 'Nile View',
+                caption: 'Great spot',
+                coordinates: const LatLng(30.0444, 31.2357),
+                photoBytes: _samplePngBytes,
+                photoFileName: 'spot.png',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Publish spot'));
+      await tester.tap(find.text('Publish spot'));
+      await tester.pumpAndSettle();
+      expect(repo.uploadCount, 1);
+      expect(repo.deletePhotoCount, 1);
+      expect(
+        find.text(
+          'Could not publish your spot. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+
+      // 3. Double-tap while in flight only publishes once
+      repo.failCreate = false;
+      repo.createCompleter = Completer<Spot>();
+      await tester.tap(find.byType(AppSubmitButton));
+      await tester.pump();
+      await tester.tap(find.byType(AppSubmitButton));
+      await tester.pump();
+      expect(repo.uploadCount, 2);
+      repo.createCompleter!.complete(
+        Spot(
+          id: 'created-1',
+          author: (await authRepo.currentProfile())!,
+          placeName: 'Nile View',
+          caption: 'Great spot',
+          createdAt: DateTime.now().toUtc(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(repo.createCount, 2);
+    },
+  );
+}
+
+class _TrackingSpotRepository extends MockSpotRepository {
+  int uploadCount = 0;
+  int deletePhotoCount = 0;
+  int createCount = 0;
+  bool failCreate = false;
+  Completer<Spot>? createCompleter;
+
+  @override
+  Future<String> uploadSpotPhoto({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    uploadCount++;
+    return super.uploadSpotPhoto(bytes: bytes, fileName: fileName);
+  }
+
+  @override
+  Future<void> deleteSpotPhoto(String photoUrl) async {
+    deletePhotoCount++;
+  }
+
+  @override
+  Future<Spot> createSpot(Spot spot) async {
+    createCount++;
+    if (failCreate) throw StateError('db error');
+    if (createCompleter != null) return createCompleter!.future;
+    return super.createSpot(spot);
+  }
+}
