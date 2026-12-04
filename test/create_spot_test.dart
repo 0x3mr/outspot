@@ -50,6 +50,28 @@ void main() {
     },
   );
 
+  testWidgets('a location lookup that never answers times out with a message', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CreateSpotLocationScreen(
+          locateUser: () => Completer<LatLng?>().future,
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Center on my location'));
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pump();
+
+    expect(
+      find.text('Could not get your location. Pan the map manually instead.'),
+      findsOneWidget,
+    );
+    expect(find.text('Confirm location'), findsOneWidget);
+  });
+
   testWidgets(
     'details screen requires a photo, preserves fields on cancel, and previews picked image',
     (tester) async {

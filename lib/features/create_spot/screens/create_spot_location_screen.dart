@@ -30,6 +30,10 @@ class _CreateSpotLocationScreenState extends State<CreateSpotLocationScreen> {
   static final LatLng _initialCenter = LatLng(30.0370, 31.2270);
   static const double _initialZoom = 15.0;
 
+  /// A fix that takes longer than this is treated as a failure, so the
+  /// button never spins forever (weak GPS indoors, emulator without a fix).
+  static const Duration _locateTimeLimit = Duration(seconds: 10);
+
   // The current coordinate under the center pin
   late LatLng _selectedLocation;
   bool _initialized = false;
@@ -42,7 +46,7 @@ class _CreateSpotLocationScreenState extends State<CreateSpotLocationScreen> {
     try {
       LatLng? current;
       if (widget.locateUser != null) {
-        current = await widget.locateUser!();
+        current = await widget.locateUser!().timeout(_locateTimeLimit);
       } else {
         final serviceEnabled = await Geolocator.isLocationServiceEnabled();
         if (!serviceEnabled) {
@@ -62,7 +66,9 @@ class _CreateSpotLocationScreenState extends State<CreateSpotLocationScreen> {
           );
           return;
         }
-        final position = await Geolocator.getCurrentPosition();
+        final position = await Geolocator.getCurrentPosition().timeout(
+          _locateTimeLimit,
+        );
         current = LatLng(position.latitude, position.longitude);
       }
       if (!mounted || current == null) return;
