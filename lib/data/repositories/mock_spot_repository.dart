@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../models/comment.dart';
 import '../../models/spot.dart';
+import '../../models/spot_filter.dart';
 import '../fixtures/sample_data.dart';
 import 'spot_repository.dart';
 
@@ -15,11 +16,16 @@ class MockSpotRepository implements SpotRepository {
   final Set<String> _savedSpotIds;
 
   @override
-  Future<List<Spot>> listSpots({int limit = 20, DateTime? before}) async {
-    final sorted = _newestFirst(_spots);
-    final filtered = before == null
-        ? sorted
-        : sorted.where((spot) => spot.createdAt.isBefore(before));
+  Future<List<Spot>> listSpots({
+    int limit = 20,
+    DateTime? before,
+    SpotFilter filter = SpotFilter.none,
+  }) async {
+    final filtered = _newestFirst(_spots).where(
+      (spot) =>
+          (before == null || spot.createdAt.isBefore(before)) &&
+          filter.matches(spot),
+    );
     return List.unmodifiable(filtered.take(limit));
   }
 

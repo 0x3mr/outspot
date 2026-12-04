@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../data/fixtures/sample_data.dart';
 import '../../../data/repositories/spot_provider.dart';
 import '../../../models/spot.dart';
+import '../../search/widgets/spot_filter_bar.dart';
 import '../widgets/spot_marker_preview.dart';
 
 /// Explore screen that renders an interactive OpenStreetMap via flutter_map.
@@ -94,6 +95,35 @@ class _ExploreScreenState extends State<ExploreScreen> {
     super.dispose();
   }
 
+  Widget _buildStatusChip(
+    SpotProvider? provider,
+    List<Spot> mappableSpots,
+    bool isLoading,
+    String? error,
+  ) {
+    return error != null && mappableSpots.isEmpty
+        ? _MapStatusChip(
+            icon: Icons.error_outline_rounded,
+            label: 'Could not load map spots',
+            actionLabel: 'Retry',
+            onAction: provider?.loadSpots,
+          )
+        : isLoading && mappableSpots.isEmpty
+        ? const _MapStatusChip(
+            icon: Icons.hourglass_top_rounded,
+            label: 'Loading spots...',
+          )
+        : mappableSpots.isEmpty
+        ? const _MapStatusChip(
+            icon: Icons.place_outlined,
+            label: 'No mapped spots yet',
+          )
+        : const _MapStatusChip(
+            icon: Icons.explore_rounded,
+            label: 'Find a spot nearby',
+          );
+  }
+
   // ───────────────────────── build ─────────────────────────
 
   @override
@@ -144,33 +174,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ],
         ),
 
-        // ── "Explore" header chip / status banner ──
+        // ── Search/filter bar and status banner ──
         Positioned(
           top: AppSpacing.md,
           left: AppSpacing.md,
           right: AppSpacing.md,
           child: Center(
-            child: error != null && mappableSpots.isEmpty
-                ? _MapStatusChip(
-                    icon: Icons.error_outline_rounded,
-                    label: 'Could not load map spots',
-                    actionLabel: 'Retry',
-                    onAction: provider?.loadSpots,
-                  )
-                : isLoading && mappableSpots.isEmpty
-                ? const _MapStatusChip(
-                    icon: Icons.hourglass_top_rounded,
-                    label: 'Loading spots...',
-                  )
-                : mappableSpots.isEmpty
-                ? const _MapStatusChip(
-                    icon: Icons.place_outlined,
-                    label: 'No mapped spots yet',
-                  )
-                : const _MapStatusChip(
-                    icon: Icons.explore_rounded,
-                    label: 'Find a spot nearby',
-                  ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: Column(
+                children: [
+                  if (provider != null) ...[
+                    const SpotFilterBar(),
+                    const SizedBox(height: AppSpacing.xs),
+                  ],
+                  _buildStatusChip(provider, mappableSpots, isLoading, error),
+                ],
+              ),
+            ),
           ),
         ),
 

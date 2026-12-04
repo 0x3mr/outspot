@@ -134,7 +134,9 @@ The `Profile`, `Spot`, `Comment`, route names, and `SpotRepository` contract are
 | `Spot` | `id`, `author` (`Profile`), `caption`, `createdAt`, `placeName?`, `latitude?`, `longitude?`, `photoReference?`, `tags`, `budgetLabel?`, `likeCount?` |
 | `Comment` | `id`, `spotId`, `author` (`Profile`), `text`, `createdAt` |
 
-**Repository** (`SpotRepository`): `listSpots` (newest first), `getSpot`, `createSpot`, `editSpot`, `deleteSpot`, `likeSpot`, `unlikeSpot`, `saveSpot`, `unsaveSpot`, `listSavedSpots` (newest first), `listComments`, `addComment`. `SpotProvider` exposes the loaded feed to widgets.
+**Repository** (`SpotRepository`): `listSpots` (newest first, optional `SpotFilter`), `getSpot`, `createSpot`, `editSpot`, `deleteSpot`, `likeSpot`, `unlikeSpot`, `saveSpot`, `unsaveSpot`, `listSavedSpots` (newest first), `listComments`, `addComment`. `SpotProvider` exposes the loaded feed to widgets.
+
+**Tags, budgets, and search:** `SpotVocabulary` (`lib/models/spot_vocabulary.dart`) is the only list of tags and budgets. Records store its stable values (`good_for_studying`, `under_100_egp`); the UI shows its labels. Feed and Explore share one search/filter bar backed by `SpotProvider.filter`, so both show the same results. A spot matches when it has every selected tag, the selected budget, and the search text in its caption or place name (case-insensitive substring; punctuation is ignored). Filtering runs in the Supabase query, so it covers all records, not just the loaded page. Values saved before the vocabulary that the `202612040001` migration could not map are shown as stored but don't match any filter.
 
 **Routes** (`AppRoutes`)
 

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../models/spot.dart';
+import '../../models/spot_filter.dart';
 import 'spot_repository.dart';
 
 class SpotProvider extends ChangeNotifier {
@@ -13,6 +14,7 @@ class SpotProvider extends ChangeNotifier {
   bool _isLoadingMore = false;
   bool _hasMore = true;
   String? _error;
+  SpotFilter _filter = SpotFilter.none;
   int _loadGeneration = 0;
 
   List<Spot> get spots => List.unmodifiable(_spots);
@@ -20,6 +22,21 @@ class SpotProvider extends ChangeNotifier {
   bool get isLoadingMore => _isLoadingMore;
   bool get hasMore => _hasMore;
   String? get error => _error;
+
+  /// The active search and filters, shared by the feed and the map.
+  SpotFilter get filter => _filter;
+
+  /// Replaces the active filter and reloads from the first page. Results from
+  /// the previous filter are dropped so they are never shown under the new one.
+  Future<void> applyFilter(SpotFilter filter) {
+    if (filter == _filter) return Future.value();
+    _filter = filter;
+    _spots = [];
+    _hasMore = true;
+    return loadSpots();
+  }
+
+  Future<void> clearFilter() => applyFilter(SpotFilter.none);
 
   Future<void> loadSpots() async {
     final generation = ++_loadGeneration;
@@ -29,7 +46,10 @@ class SpotProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final spots = await _repository.listSpots(limit: pageSize);
+      final spots = await _repository.listSpots(
+        limit: pageSize,
+        filter: _filter,
+      );
       if (generation == _loadGeneration) {
         _spots = spots;
         _hasMore = spots.length >= pageSize;
@@ -55,6 +75,7 @@ class SpotProvider extends ChangeNotifier {
       final nextPage = await _repository.listSpots(
         limit: pageSize,
         before: cursor,
+        filter: _filter,
       );
       if (generation == _loadGeneration) {
         final existingIds = {for (final spot in _spots) spot.id};
@@ -119,7 +140,10 @@ class SpotProvider extends ChangeNotifier {
 
   void _replaceSpot(Spot updated) {
     final index = _spots.indexWhere((spot) => spot.id == updated.id);
-    if (index == -1) {
+    if (!_filter.matches(updated)) {
+      if (index == -1) return;
+      _spots = [..._spots]..removeAt(index);
+    } else if (index == -1) {
       _spots = [updated, ..._spots];
     } else {
       final copy = List<Spot>.of(_spots);
