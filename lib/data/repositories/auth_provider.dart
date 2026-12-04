@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../models/profile.dart';
+import '../fixtures/sample_data.dart';
 import 'auth_repository.dart';
 import 'auth_error_messages.dart';
 
@@ -28,6 +29,13 @@ class AuthProvider extends ChangeNotifier {
   String? get error => _error;
   bool get isLoading => _isLoading;
   bool get hasSession => _repository.hasSession;
+  bool get requiresAuthentication => _repository.requiresAuthentication;
+
+  /// The author for new posts and comments. Only the local preview falls back
+  /// to the sample profile; with a backend this is null until the signed-in
+  /// profile has loaded.
+  Profile? get author =>
+      _profile ?? (_repository.requiresAuthentication ? null : sampleProfile);
   bool get canPerformProtectedActions =>
       !_repository.requiresAuthentication || hasSession;
 

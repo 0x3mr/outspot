@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_state_widgets.dart';
 import '../../../core/widgets/app_tag_chip.dart';
 import '../../../data/fixtures/sample_data.dart';
+import '../../../data/repositories/auth_error_messages.dart';
 import '../../../data/repositories/auth_provider.dart';
 import '../../../data/repositories/spot_provider.dart';
 import '../../../data/repositories/spot_repository.dart';
@@ -210,7 +211,11 @@ class _SpotDetailViewState extends State<SpotDetailView> {
     }
 
     final auth = _maybeRead<AuthProvider>(context);
-    final author = auth?.profile ?? sampleProfile;
+    final author = auth == null ? sampleProfile : auth.author;
+    if (author == null) {
+      _showNotice(AuthErrorMessages.missingProfile);
+      return;
+    }
 
     setState(() => _isSubmittingComment = true);
     try {
