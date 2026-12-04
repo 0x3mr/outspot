@@ -13,6 +13,7 @@ import '../../../data/repositories/auth_provider.dart';
 import '../../../data/repositories/spot_provider.dart';
 import '../../../data/repositories/spot_repository.dart';
 import '../../../models/spot.dart';
+import '../../../models/spot_vocabulary.dart';
 
 class CreateSpotReviewArgs {
   const CreateSpotReviewArgs({
@@ -23,7 +24,7 @@ class CreateSpotReviewArgs {
     this.photoBytes,
     this.photoFileName,
     this.tags = const [],
-    this.budget = 'Not specified',
+    this.budget,
   });
 
   final String placeName;
@@ -32,8 +33,12 @@ class CreateSpotReviewArgs {
   final String? photoReference;
   final Uint8List? photoBytes;
   final String? photoFileName;
+
+  /// Stored [SpotVocabulary] tag values.
   final List<String> tags;
-  final String budget;
+
+  /// Stored [SpotVocabulary] budget value, or null when not specified.
+  final String? budget;
 }
 
 class CreateSpotReviewScreen extends StatefulWidget {
@@ -50,6 +55,10 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
   String? _publishError;
 
   CreateSpotReviewArgs get args => widget.args;
+
+  String get _budgetText => args.budget == null
+      ? SpotVocabulary.noBudgetLabel
+      : SpotVocabulary.budgetLabel(args.budget!);
 
   Future<void> _publish() async {
     if (_isPublishing) return;
@@ -95,7 +104,7 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
         longitude: args.coordinates!.longitude,
         photoReference: uploadedPhotoUrl,
         tags: args.tags,
-        budgetLabel: args.budget == 'Not specified' ? null : args.budget,
+        budgetLabel: args.budget,
         createdAt: DateTime.now().toUtc(),
       );
 
@@ -230,7 +239,7 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    args.budget,
+                                    _budgetText,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 12,
@@ -286,7 +295,7 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          'Budget: ${args.budget}',
+                          'Budget: $_budgetText',
                           style: TextStyle(
                             color: theme.colorScheme.onPrimaryContainer,
                             fontWeight: FontWeight.bold,
@@ -304,7 +313,7 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
                       children: [
                         for (final tag in args.tags)
                           Chip(
-                            label: Text('#$tag'),
+                            label: Text('#${SpotVocabulary.tagLabel(tag)}'),
                             materialTapTargetSize:
                                 MaterialTapTargetSize.shrinkWrap,
                             padding: const EdgeInsets.symmetric(horizontal: 4),

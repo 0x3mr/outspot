@@ -118,4 +118,51 @@ void main() {
     expect(find.byTooltip('Edit spot'), findsNothing);
     expect(find.byTooltip('Delete spot'), findsNothing);
   });
+
+  testWidgets('owner edit uses vocabulary chips and normalizes old labels', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final spotRepo = MockSpotRepository();
+    final authRepo = MockAuthRepository();
+    await authRepo.signIn(email: 'outspot@example.com', password: 'password');
+    final legacy = Spot(
+      id: sampleSpots.first.id,
+      author: sampleProfile,
+      caption: 'Old row',
+      createdAt: sampleSpots.first.createdAt,
+      tags: const ['Peaceful', 'rooftop'],
+      budgetLabel: 'Under 100 EGP',
+    );
+    await spotRepo.editSpot(legacy);
+
+    await tester.pumpWidget(
+      wrapDetail(
+        spot: legacy,
+        spotRepository: spotRepo,
+        authRepository: authRepo,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Edit spot'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tags (comma-separated)'), findsNothing);
+
+    final dialog = find.byType(AlertDialog);
+    await tester.tap(find.descendant(of: dialog, matching: find.text('Quiet')));
+    await tester.pump();
+    await tester.tap(find.descendant(of: dialog, matching: find.text('Free')));
+    await tester.pump();
+    await tester.tap(find.descendant(of: dialog, matching: find.text('Save')));
+    await tester.pumpAndSettle();
+
+    final stored = (await spotRepo.getSpot(legacy.id))!;
+    expect(stored.tags, unorderedEquals(['peaceful', 'rooftop', 'quiet']));
+    expect(stored.budgetLabel, 'free');
+  });
 }

@@ -14,6 +14,7 @@ import '../../../data/repositories/spot_provider.dart';
 import '../../../data/repositories/spot_repository.dart';
 import '../../../models/comment.dart';
 import '../../../models/spot.dart';
+import '../../../models/spot_vocabulary.dart';
 
 class SpotDetailView extends StatefulWidget {
   const SpotDetailView({super.key, required this.spot});
@@ -281,10 +282,15 @@ class _SpotDetailViewState extends State<SpotDetailView> {
 
     final placeController = TextEditingController(text: _spot.placeName ?? '');
     final captionController = TextEditingController(text: _spot.caption);
-    final tagsController = TextEditingController(text: _spot.tags.join(', '));
-    final budgetController = TextEditingController(
-      text: _spot.budgetLabel ?? '',
-    );
+    // Known tags/budgets (including rows saved with labels) are normalized to
+    // vocabulary values; anything else is kept unchanged.
+    final selectedTags = <String>{
+      for (final tag in _spot.tags) SpotVocabulary.tagValue(tag) ?? tag,
+    };
+    final stored = _spot.budgetLabel;
+    String? selectedBudget = stored == null
+        ? null
+        : SpotVocabulary.budgetValue(stored) ?? stored;
 
     final updated = await showDialog<Spot>(
       context: context,
@@ -304,17 +310,66 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                 maxLines: 3,
                 decoration: const InputDecoration(labelText: 'Caption'),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: tagsController,
-                decoration: const InputDecoration(
-                  labelText: 'Tags (comma-separated)',
+              const SizedBox(height: AppSpacing.md),
+              StatefulBuilder(
+                builder: (context, setDialogState) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Tags', style: Theme.of(context).textTheme.titleSmall),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        for (final tag in SpotVocabulary.tags)
+                          AppTagChip(
+                            label: tag.label,
+                            selected: selectedTags.contains(tag.value),
+                            onSelected: (selected) => setDialogState(() {
+                              if (selected) {
+                                selectedTags.add(tag.value);
+                              } else {
+                                selectedTags.remove(tag.value);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Budget',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        for (final budget in SpotVocabulary.budgets)
+                          ChoiceChip(
+                            label: Text(budget.label),
+                            selected: selectedBudget == budget.value,
+                            onSelected: (selected) {
+                              if (selected) {
+                                setDialogState(
+                                  () => selectedBudget = budget.value,
+                                );
+                              }
+                            },
+                          ),
+                        ChoiceChip(
+                          label: const Text(SpotVocabulary.noBudgetLabel),
+                          selected: selectedBudget == null,
+                          onSelected: (selected) {
+                            if (selected) {
+                              setDialogState(() => selectedBudget = null);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: budgetController,
-                decoration: const InputDecoration(labelText: 'Budget label'),
               ),
             ],
           ),
@@ -329,12 +384,6 @@ class _SpotDetailViewState extends State<SpotDetailView> {
               final caption = captionController.text.trim();
               if (caption.isEmpty) return;
               final place = placeController.text.trim();
-              final budget = budgetController.text.trim();
-              final tags = tagsController.text
-                  .split(',')
-                  .map((tag) => tag.trim())
-                  .where((tag) => tag.isNotEmpty)
-                  .toList(growable: false);
               Navigator.pop(
                 dialogContext,
                 Spot(
@@ -346,8 +395,8 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                   latitude: _spot.latitude,
                   longitude: _spot.longitude,
                   photoReference: _spot.photoReference,
-                  tags: tags,
-                  budgetLabel: budget.isEmpty ? null : budget,
+                  tags: selectedTags.toList(growable: false),
+                  budgetLabel: selectedBudget,
                   likeCount: _spot.likeCount,
                 ),
               );
@@ -360,8 +409,6 @@ class _SpotDetailViewState extends State<SpotDetailView> {
 
     placeController.dispose();
     captionController.dispose();
-    tagsController.dispose();
-    budgetController.dispose();
 
     if (updated == null || !mounted) return;
     setState(() => _isMutatingSpot = true);
@@ -475,7 +522,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                       ),
                     ),
                     child: Text(
-                      _spot.budgetLabel!,
+                      SpotVocabulary.budgetLabel(_spot.budgetLabel!),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -676,7 +723,10 @@ class _SpotDetailViewState extends State<SpotDetailView> {
             Wrap(
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
-              children: [for (final tag in _spot.tags) AppTagChip(label: tag)],
+              children: [
+                for (final tag in _spot.tags)
+                  AppTagChip(label: SpotVocabulary.tagLabel(tag)),
+              ],
             ),
           ],
         ],
