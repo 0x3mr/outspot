@@ -174,6 +174,38 @@ Each workstream has one default owner at a time. The team maps the contributor s
 
 For handoff, the current owner opens a focused PR with the related task, changed shared files, route/repository integration points, and test evidence. The next owner takes over after review and records the new owner on the project board. Avoid concurrent edits to the integration coordinator's shared files; coordinate those changes in the team channel first.
 
+## Phase 2 Acceptance Checklist
+
+Run on a real Android build against the Supabase project (`--dart-define-from-file=supabase_config.json`), starting from a clean install or cleared app data. Use two accounts, **A** and **B**. Record each case as pass/fail; file every failure with the screen, account, and exact steps.
+
+**Core journey (P2-08.1)**
+
+1. Register A; confirm the email if the project requires it, then sign in. Invalid credentials show a message and no crash.
+2. Feed loads newest first; pull to refresh works; **Load more spots** appears only when there are more.
+3. Explore shows a marker for every spot with coordinates; tapping a marker opens its preview, then its detail.
+4. As A, tap **+**: center on the current location (allow the permission), move the pin, and confirm.
+5. Take a photo with the camera, then replace it from the gallery; pick two tags and a budget; preview; publish once.
+6. The new spot appears at the top of Feed and as a marker at the chosen point, with its photo, tags, and budget.
+7. Filters: pick a tag, then a tag plus a budget, then search a word from the caption; Feed and Explore show the same results. Clear all restores everything; a term with no match shows **No matching spots**.
+8. Sign out, register B. B sees A's spot, likes it, saves it, and comments; the like count, Saved list, and comment persist after leaving and reopening the spot.
+9. B edits the profile (display name, bio); the change shows on Profile and on B's comments.
+10. B cannot edit or delete A's spot. Back as A: edit the spot's caption, tags, and budget, then delete it; it disappears from Feed, Explore, and Saved.
+11. Force-stop and relaunch: the session, B's like/save/comment, and profile edits are still there.
+
+**Failure and recovery cases (P2-08.2)**
+
+| Case | Expected |
+| --- | --- |
+| Deny location permission | Pin stays on the default point; manual placement still works; a message explains it. |
+| Cancel camera or gallery | Form fields stay as typed; no photo is attached. |
+| Tap **Publish** repeatedly | Exactly one spot is created. |
+| No internet on Feed/Explore/Saved | Error state with **Try again**, not an empty list; retry recovers once online. |
+| No internet while publishing | Clear error; no spot or orphaned photo left behind; retry works. |
+| No internet while liking/saving/commenting | Error message; the UI does not keep showing an unsaved like, save, or comment. |
+| Filters with no match vs. no internet | **No matching spots** vs. **Something went wrong**: two different states. |
+| Expired session (sign out on another device or revoke) | The next action asks the user to sign in again; nothing is reported as saved. |
+| Empty feed (no spots) | **No spots yet** empty state. |
+
 ## Quality Checks
 
 Run before opening a pull request:
