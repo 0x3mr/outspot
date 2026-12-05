@@ -202,6 +202,51 @@ void main() {
     expect(await spotRepo.isSpotLiked(spot.id), isFalse);
   });
 
+  testWidgets('comments show the author display name, else the username', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final spot = sampleSpots.first;
+    final spotRepo = MockSpotRepository();
+    final named = Profile(
+      id: 'profile-b',
+      username: 'qa_bravo',
+      displayName: 'Bravo Tester',
+      joinedAt: DateTime.utc(2026, 12, 5),
+    );
+    final unnamed = Profile(
+      id: 'profile-c',
+      username: 'no_name_yet',
+      joinedAt: DateTime.utc(2026, 12, 5),
+    );
+    for (final (index, author) in [named, unnamed].indexed) {
+      await spotRepo.addComment(
+        Comment(
+          id: 'comment-name-$index',
+          spotId: spot.id,
+          author: author,
+          text: 'Comment $index',
+          createdAt: DateTime.utc(2026, 12, 5, 10, index),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(
+      wrapDetail(
+        spot: spot,
+        spotRepository: spotRepo,
+        authRepository: MockAuthRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bravo Tester'), findsOneWidget);
+    expect(find.text('@no_name_yet'), findsOneWidget);
+  });
+
   testWidgets('commenting without a loaded profile is refused', (tester) async {
     final spot = sampleSpots.first;
     final spotRepo = MockSpotRepository();

@@ -14,6 +14,7 @@ import '../../../data/repositories/auth_provider.dart';
 import '../../../data/repositories/spot_provider.dart';
 import '../../../data/repositories/spot_repository.dart';
 import '../../../models/comment.dart';
+import '../../../models/profile.dart';
 import '../../../models/spot.dart';
 import '../../../models/spot_vocabulary.dart';
 
@@ -864,12 +865,16 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                           children: [
                             Row(
                               children: [
-                                Text(
-                                  '@${comment.author.username}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
-                                    color: AppColors.midnightInk,
+                                Flexible(
+                                  child: Text(
+                                    _commentAuthorName(comment.author),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                      color: AppColors.midnightInk,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: AppSpacing.xs),
@@ -1014,4 +1019,11 @@ String _formatCommentTime(DateTime createdAt) {
   final hour = local.hour.toString().padLeft(2, '0');
   final minute = local.minute.toString().padLeft(2, '0');
   return '${local.year}-$month-$day $hour:$minute';
+}
+
+/// The commenter's display name, so profile edits show on their comments;
+/// falls back to the username when no display name is set.
+String _commentAuthorName(Profile author) {
+  final name = author.displayName?.trim();
+  return name == null || name.isEmpty ? '@${author.username}' : name;
 }
