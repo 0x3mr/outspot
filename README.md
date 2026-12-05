@@ -215,7 +215,7 @@ Run on a real Android build against the Supabase project (`--dart-define-from-fi
 
 - **Database migration:** `supabase/migrations/202612040001_spot_vocabulary_values.sql` rewrites old tag and budget labels to vocabulary values. Run `supabase db push` on the shared project before the demo; until then, older spots keep their labels and don't match filters.
 - **Profile photo:** **Change photo** on Edit profile still shows a placeholder message; avatar uploads are not implemented yet (the `avatars` bucket exists).
-- **Expired sessions:** a session whose token can no longer be refreshed (for example, revoked on another device) is detected only when a request fails; the app then shows an error rather than sending the user to sign in.
+- **Expired sessions:** a revoked session (for example, signed out on another device) keeps working until its access token expires, up to an hour. When the refresh then fails, the app signs out: the current screen stays open, the next action that needs an account opens **Sign in**, and a relaunch starts signed out. Nothing is reported as saved.
 - **Like counts** on feed cards refresh with the feed; another user's new likes appear after a pull to refresh.
 - **Release identity:** the application ID and auth redirect scheme are still `com.example.outspot`.
 - **Hosting:** a Supabase Free project pauses after a week of low activity; open the dashboard to resume it before a demo.
