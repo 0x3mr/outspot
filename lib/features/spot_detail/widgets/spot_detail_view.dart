@@ -263,135 +263,10 @@ class _SpotDetailViewState extends State<SpotDetailView> {
     final repo = _repository;
     if (repo == null || !_requireSignedIn()) return;
 
-    final placeController = TextEditingController(text: _spot.placeName ?? '');
-    final captionController = TextEditingController(text: _spot.caption);
-    // Known tags/budgets (including rows saved with labels) are normalized to
-    // vocabulary values; anything else is kept unchanged.
-    final selectedTags = <String>{
-      for (final tag in _spot.tags) SpotVocabulary.tagValue(tag) ?? tag,
-    };
-    final stored = _spot.budgetLabel;
-    String? selectedBudget = stored == null
-        ? null
-        : SpotVocabulary.budgetValue(stored) ?? stored;
-
     final updated = await showDialog<Spot>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit spot'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: placeController,
-                decoration: const InputDecoration(labelText: 'Place name'),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: captionController,
-                maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Caption'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              StatefulBuilder(
-                builder: (context, setDialogState) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Tags', style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        for (final tag in SpotVocabulary.tags)
-                          AppTagChip(
-                            label: tag.label,
-                            selected: selectedTags.contains(tag.value),
-                            onSelected: (selected) => setDialogState(() {
-                              if (selected) {
-                                selectedTags.add(tag.value);
-                              } else {
-                                selectedTags.remove(tag.value);
-                              }
-                            }),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      'Budget',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        for (final budget in SpotVocabulary.budgets)
-                          ChoiceChip(
-                            label: Text(budget.label),
-                            selected: selectedBudget == budget.value,
-                            onSelected: (selected) {
-                              if (selected) {
-                                setDialogState(
-                                  () => selectedBudget = budget.value,
-                                );
-                              }
-                            },
-                          ),
-                        ChoiceChip(
-                          label: const Text(SpotVocabulary.noBudgetLabel),
-                          selected: selectedBudget == null,
-                          onSelected: (selected) {
-                            if (selected) {
-                              setDialogState(() => selectedBudget = null);
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final caption = captionController.text.trim();
-              if (caption.isEmpty) return;
-              final place = placeController.text.trim();
-              Navigator.pop(
-                dialogContext,
-                Spot(
-                  id: _spot.id,
-                  author: _spot.author,
-                  caption: caption,
-                  createdAt: _spot.createdAt,
-                  placeName: place.isEmpty ? null : place,
-                  latitude: _spot.latitude,
-                  longitude: _spot.longitude,
-                  photoReference: _spot.photoReference,
-                  tags: selectedTags.toList(growable: false),
-                  budgetLabel: selectedBudget,
-                  likeCount: _spot.likeCount,
-                ),
-              );
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (_) => _EditSpotDialog(spot: _spot),
     );
-
-    placeController.dispose();
-    captionController.dispose();
 
     if (updated == null || !mounted) return;
     setState(() => _isMutatingSpot = true);
@@ -1026,4 +901,152 @@ String _formatCommentTime(DateTime createdAt) {
 String _commentAuthorName(Profile author) {
   final name = author.displayName?.trim();
   return name == null || name.isEmpty ? '@${author.username}' : name;
+}
+
+/// Edits a spot's place, caption, tags, and budget. Owns its text
+/// controllers so they stay alive until the dialog has fully closed.
+class _EditSpotDialog extends StatefulWidget {
+  const _EditSpotDialog({required this.spot});
+
+  final Spot spot;
+
+  @override
+  State<_EditSpotDialog> createState() => _EditSpotDialogState();
+}
+
+class _EditSpotDialogState extends State<_EditSpotDialog> {
+  late final TextEditingController _placeController = TextEditingController(
+    text: widget.spot.placeName ?? '',
+  );
+  late final TextEditingController _captionController = TextEditingController(
+    text: widget.spot.caption,
+  );
+  // Known tags/budgets (including rows saved with labels) are normalized to
+  // vocabulary values; anything else is kept unchanged.
+  late final Set<String> _selectedTags = {
+    for (final tag in widget.spot.tags) SpotVocabulary.tagValue(tag) ?? tag,
+  };
+  late String? _selectedBudget = widget.spot.budgetLabel == null
+      ? null
+      : SpotVocabulary.budgetValue(widget.spot.budgetLabel!) ??
+            widget.spot.budgetLabel;
+
+  @override
+  void dispose() {
+    _placeController.dispose();
+    _captionController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit spot'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _placeController,
+              decoration: const InputDecoration(labelText: 'Place name'),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              controller: _captionController,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Caption'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            StatefulBuilder(
+              builder: (context, setDialogState) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Tags', style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: AppSpacing.xs),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      for (final tag in SpotVocabulary.tags)
+                        AppTagChip(
+                          label: tag.label,
+                          selected: _selectedTags.contains(tag.value),
+                          onSelected: (selected) => setDialogState(() {
+                            if (selected) {
+                              _selectedTags.add(tag.value);
+                            } else {
+                              _selectedTags.remove(tag.value);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text('Budget', style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: AppSpacing.xs),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      for (final budget in SpotVocabulary.budgets)
+                        ChoiceChip(
+                          label: Text(budget.label),
+                          selected: _selectedBudget == budget.value,
+                          onSelected: (selected) {
+                            if (selected) {
+                              setDialogState(
+                                () => _selectedBudget = budget.value,
+                              );
+                            }
+                          },
+                        ),
+                      ChoiceChip(
+                        label: const Text(SpotVocabulary.noBudgetLabel),
+                        selected: _selectedBudget == null,
+                        onSelected: (selected) {
+                          if (selected) {
+                            setDialogState(() => _selectedBudget = null);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final caption = _captionController.text.trim();
+            if (caption.isEmpty) return;
+            final place = _placeController.text.trim();
+            Navigator.pop(
+              context,
+              Spot(
+                id: widget.spot.id,
+                author: widget.spot.author,
+                caption: caption,
+                createdAt: widget.spot.createdAt,
+                placeName: place.isEmpty ? null : place,
+                latitude: widget.spot.latitude,
+                longitude: widget.spot.longitude,
+                photoReference: widget.spot.photoReference,
+                tags: _selectedTags.toList(growable: false),
+                budgetLabel: _selectedBudget,
+                likeCount: widget.spot.likeCount,
+              ),
+            );
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
 }
