@@ -169,6 +169,52 @@ void main() {
     expect(stored.budgetLabel, 'free');
   });
 
+  testWidgets('saving a typed edit closes the dialog without errors', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final spotRepo = MockSpotRepository();
+    final authRepo = MockAuthRepository();
+    await authRepo.signIn(email: 'outspot@example.com', password: 'password');
+
+    await tester.pumpWidget(
+      wrapDetail(
+        spot: sampleSpots.first,
+        spotRepository: spotRepo,
+        authRepository: authRepo,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Edit spot'));
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(AlertDialog);
+    final caption = find.descendant(
+      of: dialog,
+      matching: find.widgetWithText(TextField, 'Caption'),
+    );
+    await tester.enterText(caption, 'Edited caption');
+    await tester.pump();
+    await tester.tap(find.descendant(of: dialog, matching: find.text('Save')));
+    // Step through the dialog's exit animation: its text fields must still
+    // have live controllers while they are on screen.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Edited caption'), findsOneWidget);
+    final stored = (await spotRepo.getSpot(sampleSpots.first.id))!;
+    expect(stored.caption, 'Edited caption');
+  });
+
   testWidgets('retry after a failed load also restores liked and saved state', (
     tester,
   ) async {
