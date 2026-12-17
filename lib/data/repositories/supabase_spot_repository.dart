@@ -144,9 +144,8 @@ class SupabaseSpotRepository implements SpotRepository {
           onConflict: 'author_id,request_key',
           ignoreDuplicates: true,
         )
-        .select(selection)
-        .maybeSingle();
-    if (inserted != null) return inserted;
+        .select(selection);
+    if (inserted.isNotEmpty) return inserted.single;
     return _client
         .from(table)
         .select(selection)

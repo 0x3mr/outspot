@@ -41,6 +41,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
   bool _isTogglingSave = false;
   bool _isSubmittingComment = false;
   Comment? _pendingComment;
+  final _deletingComments = <String>{};
   bool _isMutatingSpot = false;
 
   SpotRepository? get _repository => _maybeRead<SpotRepository>(context);
@@ -253,7 +254,8 @@ class _SpotDetailViewState extends State<SpotDetailView> {
 
   Future<void> _deleteComment(Comment comment) async {
     final repo = _repository;
-    if (repo == null) return;
+    if (repo == null || _deletingComments.contains(comment.id)) return;
+    setState(() => _deletingComments.add(comment.id));
     try {
       await repo.deleteComment(comment.id);
       if (!mounted) return;
@@ -263,7 +265,9 @@ class _SpotDetailViewState extends State<SpotDetailView> {
             .toList(growable: false);
       });
     } catch (_) {
-      if (mounted) _showNotice('Could not delete comment.');
+      if (mounted) _showNotice('Could not delete comment. Try again.');
+    } finally {
+      if (mounted) setState(() => _deletingComments.remove(comment.id));
     }
   }
 
@@ -618,20 +622,22 @@ class _SpotDetailViewState extends State<SpotDetailView> {
         alignment: WrapAlignment.spaceAround,
         children: [
           _SocialActionButton(
+            busy: _isTogglingLike,
             icon: _isLiked
                 ? Icons.favorite_rounded
                 : Icons.favorite_border_rounded,
             semanticLabel: _isLiked ? 'Unlike spot' : 'Like spot',
             label: '${_spot.likeCount ?? 0}',
-            color: _isLiked ? AppColors.electricPurple : AppColors.midnightInk,
+            color: _isLiked ? AppColors.deepViolet : AppColors.midnightInk,
             onTap: _isTogglingLike ? null : _toggleLike,
           ),
           _SocialActionButton(
+            busy: _isTogglingSave,
             icon: _isSaved
                 ? Icons.bookmark_rounded
                 : Icons.bookmark_border_rounded,
             label: _isSaved ? 'Saved' : 'Save',
-            color: _isSaved ? AppColors.electricPurple : AppColors.midnightInk,
+            color: _isSaved ? AppColors.deepViolet : AppColors.midnightInk,
             onTap: _isTogglingSave ? null : _toggleSave,
           ),
           _SocialActionButton(
@@ -790,7 +796,9 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                         IconButton(
                           tooltip: 'Delete comment',
                           icon: const Icon(Icons.delete_outline, size: 18),
-                          onPressed: () => _deleteComment(comment),
+                          onPressed: _deletingComments.contains(comment.id)
+                              ? null
+                              : () => _deleteComment(comment),
                         ),
                     ],
                   ),
@@ -858,6 +866,7 @@ class _SocialActionButton extends StatelessWidget {
     required this.icon,
     required this.label,
     this.semanticLabel,
+    this.busy = false,
     required this.onTap,
     this.color = AppColors.midnightInk,
   });
@@ -865,6 +874,7 @@ class _SocialActionButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final String? semanticLabel;
+  final bool busy;
   final VoidCallback? onTap;
   final Color color;
 
@@ -880,7 +890,21 @@ class _SocialActionButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, semanticLabel: semanticLabel, size: 18, color: color),
+              if (busy)
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    semanticsLabel: 'Saving',
+                  ),
+                )
+              else
+                Icon(
+                  icon,
+                  semanticLabel: semanticLabel,
+                  size: 18,
+                  color: color,
+                ),
               const SizedBox(width: 4),
               Text(
                 label,

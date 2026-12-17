@@ -249,7 +249,9 @@ Run on a real Android build against the Supabase project (`--dart-define-from-fi
 
 ### Phase 3 regression record (#68)
 
-2026-12-17 · Codex · Outspot 1.0.0+1 · Flutter 3.47.7 on Linux · headless, no release APK. Formatting and analysis passed, 122 tests passed with `flutter test --no-pub --concurrency=1`, and both isolated PostgreSQL suites passed. No live Auth, Storage, GPS, tile delivery or device persistence was exercised.
+2026-12-17 · Codex · Outspot 1.0.0+1 · Flutter 3.47.7 on Linux · headless, no release APK. Formatting and analysis passed, 144 tests passed with `flutter test --no-pub --concurrency=1`, and both isolated PostgreSQL suites passed. No live Auth, Storage, GPS, tile delivery or device persistence was exercised.
+
+P3-03 widget checks passed at 320×568 and 430×932 logical pixels with 160% text and simulated keyboard insets. On Android, repeat sign-in, registration, profile editing, caption and comment entry with a real keyboard. Check that the submit controls and validation messages remain reachable.
 
 Use the numbered core journey and recovery cases above on the merged Android release candidate after #70, #71, #72 and #75. Record date, tester, device, version, commit and pass/fail per row. Run restart checks **before** deleting the spot, then verify deletion after another restart. Link any failure to reproduction steps.
 
@@ -266,11 +268,11 @@ Use the numbered core journey and recovery cases above on the merged Android rel
 | 9 | Profile editing and comment attribution | Pending live propagation |
 | 10 | Owner controls, edit, cancel, delete and SQL cascades | Pending live deletion and object cleanup |
 | 11 | In-memory state only | Pending force-stop and restart |
-| Deny location | Fallback UI | Pending OS permission recovery |
-| Cancel picker | Draft preserved | Pending native cancellation |
-| Repeat publish | Single submission | Pending live row count |
-| Offline screens | Feed, map, Saved and Profile error states | Pending network loss and recovery |
-| Offline publish | Cleanup callback and retry | Pending orphan check |
+| Deny location | Simulated denial, permanent block, disabled services, settings retry and manual drag/confirm | Pending Android settings round trip |
+| Cancel picker | Camera denial, gallery fallback and cancelled retake preserve draft | Pending native camera and picker |
+| Repeat publish | Single submission and SQL retry keys | Pending live row count |
+| Offline screens | Feed, map, Saved and Profile errors, selective tile retry and bookmark sync | Pending actual tile recovery without zoom |
+| Offline publish | Cleanup on rejection and reuse of upload after lost response | Pending orphan check |
 | Offline interactions | Counts and draft retained, successful retry | Pending network interruption |
 | Filters offline | Error distinct from no match | Pending live queries |
 | Expired session | Protected screens tested | Pending token expiry and revocation |

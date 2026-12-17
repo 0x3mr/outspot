@@ -102,10 +102,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     bool isLoading,
     String? error,
   ) {
-    return error != null && mappableSpots.isEmpty
+    return error != null
         ? _MapStatusChip(
             icon: Icons.error_outline_rounded,
-            label: 'Could not load map spots',
+            label: mappableSpots.isEmpty
+                ? 'Could not load map spots'
+                : 'Could not refresh map spots',
             actionLabel: 'Retry',
             onAction: provider?.loadSpots,
           )
