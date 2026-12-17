@@ -17,6 +17,10 @@ class AuthErrorMessages {
     }
     if (error is AuthException) {
       return switch (error.code) {
+        'email_provider_disabled' =>
+          'Email sign-in and registration are unavailable. Contact the Outspot team.',
+        'signup_disabled' =>
+          'Registration is closed. Sign in with an existing account.',
         'invalid_credentials' => 'Email or password is incorrect.',
         'email_not_confirmed' => 'Confirm your email address, then sign in.',
         'user_already_exists' || 'email_exists' =>

@@ -36,12 +36,9 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    final existing = await _client
-        .from('profiles')
-        .select('id')
-        .ilike('username', username.trim())
-        .maybeSingle();
-    if (existing != null) throw const UsernameTakenException();
+    if (await _usernameTaken(username.trim())) {
+      throw const UsernameTakenException();
+    }
 
     final response = await _client.auth.signUp(
       email: email.trim(),
@@ -102,14 +99,9 @@ class SupabaseAuthRepository implements AuthRepository {
             RegExp(r'^[A-Za-z0-9_]{3,20}$').hasMatch(requestedUsername)
         ? requestedUsername
         : _fallbackUsername(user.id);
-    final usernameTaken = await _client
-        .from('profiles')
-        .select('id')
-        .ilike('username', username)
-        .maybeSingle();
-    final profileUsername = usernameTaken == null
-        ? username
-        : _fallbackUsername(user.id);
+    final profileUsername = await _usernameTaken(username)
+        ? _fallbackUsername(user.id)
+        : username;
     await _client
         .from('profiles')
         .upsert(
@@ -128,6 +120,17 @@ class SupabaseAuthRepository implements AuthRepository {
         .eq('id', user.id)
         .single();
     return Profile.fromMap(row);
+  }
+
+  Future<bool> _usernameTaken(String username) async {
+    // Usernames allow underscores, which ILIKE otherwise treats as wildcards.
+    final pattern = username.replaceAll('_', r'\_');
+    final match = await _client
+        .from('profiles')
+        .select('id')
+        .ilike('username', pattern)
+        .maybeSingle();
+    return match != null;
   }
 
   String _fallbackUsername(String userId) =>
