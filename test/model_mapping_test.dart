@@ -81,4 +81,75 @@ void main() {
     expect(comment.author.id, 'profile-id');
     expect(comment.createdAt, DateTime.utc(2026, 10, 1, 12));
   });
+
+  test('joined reads map to writable columns without server fields', () {
+    const timestamp = '2026-12-01T12:00:00+02:00';
+    const author = {
+      'id': 'a',
+      'username': 'maya',
+      'display_name': 'Maya',
+      'bio': 'Walking',
+      'avatar_url': 'https://example.org/a.jpg',
+      'joined_at': timestamp,
+    };
+    final profile = Profile.fromMap(author);
+    expect(profile.toMap(), {
+      ...author,
+      'joined_at': '2026-12-01T10:00:00.000Z',
+    });
+    final spot = Spot.fromMap({
+      'id': 's',
+      'author': author,
+      'created_at': timestamp,
+      'caption': 'View',
+      'place_name': 'Cairo',
+      'latitude': 30,
+      'longitude': 31.25,
+      'photo_reference': 'photo',
+      'budget_label': 'free',
+      'like_count': 3,
+    });
+    expect(spot.likeCount, 3);
+    expect(spot.latitude, isA<double>());
+    expect(spot.toMap(), {
+      'author_id': 'a',
+      'caption': 'View',
+      'place_name': 'Cairo',
+      'latitude': 30.0,
+      'longitude': 31.25,
+      'photo_reference': 'photo',
+      'budget_label': 'free',
+      'tags': <String>[],
+    });
+    final comment = Comment.fromMap({
+      'id': 'c',
+      'spot_id': 's',
+      'author': author,
+      'text': 'Nice',
+      'created_at': timestamp,
+    });
+    expect(comment.toMap(), {'author_id': 'a', 'spot_id': 's', 'text': 'Nice'});
+    expect(comment.createdAt, DateTime.utc(2026, 12, 1, 10));
+    expect(comment.author.displayName, 'Maya');
+  });
+
+  test(
+    'missing profile identity and invalid comment relation fail mapping',
+    () {
+      expect(
+        () => Profile.fromMap({'username': 'maya'}),
+        throwsA(isA<TypeError>()),
+      );
+      expect(
+        () => Comment.fromMap({
+          'id': 'c',
+          'spot_id': 's',
+          'author': null,
+          'text': 'Nice',
+          'created_at': '2026-12-01',
+        }),
+        throwsA(isA<TypeError>()),
+      );
+    },
+  );
 }
