@@ -30,7 +30,7 @@ class SpotMarkerPreview extends StatelessWidget {
               const Icon(
                 Icons.location_on_rounded,
                 size: 20,
-                color: AppColors.electricPurple,
+                color: AppColors.deepViolet,
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
@@ -76,8 +76,8 @@ class SpotMarkerPreview extends StatelessWidget {
           ),
           if (spot.latitude != null && spot.longitude != null) ...[
             const SizedBox(height: AppSpacing.xs),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
               children: [
                 Text(
                   '${spot.latitude!.toStringAsFixed(4)}, ${spot.longitude!.toStringAsFixed(4)}',
@@ -88,11 +88,12 @@ class SpotMarkerPreview extends StatelessWidget {
                   ),
                 ),
                 const Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       'View details',
                       style: TextStyle(
-                        color: AppColors.electricPurple,
+                        color: AppColors.deepViolet,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
@@ -100,7 +101,7 @@ class SpotMarkerPreview extends StatelessWidget {
                     Icon(
                       Icons.chevron_right_rounded,
                       size: 14,
-                      color: AppColors.electricPurple,
+                      color: AppColors.deepViolet,
                     ),
                   ],
                 ),

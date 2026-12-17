@@ -71,6 +71,7 @@ class _RecoverableTilesState extends State<RecoverableTiles> {
           right: 12,
           bottom: 76,
           child: IconButton.filledTonal(
+            style: IconButton.styleFrom(minimumSize: const Size.square(48)),
             tooltip: 'Retry map tiles',
             onPressed: _retry,
             icon: const Icon(Icons.refresh),

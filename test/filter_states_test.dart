@@ -209,8 +209,22 @@ void main() {
     expect(find.byType(SpotCard), findsWidgets);
     expect(find.text(_refreshError), findsOneWidget);
 
+    final retry = find.text('Retry');
+    final foreground = DefaultTextStyle.of(tester.element(retry)).style.color!;
+    final background = Theme.of(
+      tester.element(retry),
+    ).colorScheme.errorContainer;
+    final luminance = [
+      foreground.computeLuminance(),
+      background.computeLuminance(),
+    ]..sort();
+    expect(
+      (luminance.last + 0.05) / (luminance.first + 0.05),
+      greaterThanOrEqualTo(4.5),
+    );
+
     repository.offline = false;
-    await tester.tap(find.text('Retry'));
+    await tester.tap(retry);
     await tester.pumpAndSettle();
     expect(find.text(_refreshError), findsNothing);
     expect(find.byType(SpotCard), findsWidgets);

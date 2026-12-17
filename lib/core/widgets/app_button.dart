@@ -37,9 +37,11 @@ class AppButton extends StatelessWidget {
                   label: Text(label),
                 ));
 
-    return SizedBox(
-      width: expand ? double.infinity : null,
-      height: 48,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: 48,
+        minWidth: expand ? double.infinity : 0,
+      ),
       child: styledButton,
     );
   }

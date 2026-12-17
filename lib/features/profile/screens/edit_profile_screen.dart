@@ -65,87 +65,92 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             constraints: const BoxConstraints(maxWidth: 480),
             child: Form(
               key: _formKey,
-              child: ListView(
-                children: [
-                  Center(
-                    child: ProfileAvatar(
-                      profile: Profile(
-                        id: widget.profile.id,
-                        username: widget.profile.username,
-                        avatarUrl: _avatarUrl,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: ProfileAvatar(
+                        profile: Profile(
+                          id: widget.profile.id,
+                          username: widget.profile.username,
+                          avatarUrl: _avatarUrl,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () => _showNotice(
-                          'Photo uploads will be available in Phase 2.',
-                        ),
-                        icon: const Icon(Icons.photo_camera_outlined),
-                        label: const Text('Change photo'),
-                      ),
-                      if (hasAvatar)
-                        TextButton(
-                          onPressed: () => setState(() => _avatarUrl = null),
-                          child: const Text('Remove photo'),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    label: 'Display name',
-                    controller: _displayNameController,
-                    textInputAction: TextInputAction.next,
-                    validator: AuthValidators.name,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    label: 'Username',
-                    controller: _usernameController,
-                    textInputAction: TextInputAction.next,
-                    validator: AuthValidators.username,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    label: 'Bio',
-                    hintText: 'Tell people what kind of places you share',
-                    controller: _bioController,
-                    maxLines: 4,
-                    validator: _validateBio,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      '${_bioController.text.trim().length}'
-                      '/${EditProfileScreen.maxBioLength}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  AppSubmitButton(
-                    label: 'Save changes',
-                    enabled: _hasChanges,
-                    isSubmitting: _isSaving,
-                    onPressed: _save,
-                  ),
-                  if (_saveError != null) ...[
                     const SizedBox(height: AppSpacing.xs),
-                    AppInlineValidationMessage(message: _saveError!),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => _showNotice(
+                            'Avatar uploads are unavailable. You can still edit your profile.',
+                          ),
+                          icon: const Icon(Icons.photo_camera_outlined),
+                          label: const Text('Change photo'),
+                        ),
+                        if (hasAvatar)
+                          TextButton(
+                            onPressed: () => setState(() => _avatarUrl = null),
+                            child: const Text('Remove photo'),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      label: 'Display name',
+                      controller: _displayNameController,
+                      textInputAction: TextInputAction.next,
+                      validator: AuthValidators.name,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      label: 'Username',
+                      controller: _usernameController,
+                      textInputAction: TextInputAction.next,
+                      validator: AuthValidators.username,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      label: 'Bio',
+                      hintText: 'Tell people what kind of places you share',
+                      controller: _bioController,
+                      maxLines: 4,
+                      validator: _validateBio,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '${_bioController.text.trim().length}'
+                        '/${EditProfileScreen.maxBioLength}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppSubmitButton(
+                      label: 'Save changes',
+                      enabled: _hasChanges,
+                      isSubmitting: _isSaving,
+                      onPressed: _save,
+                    ),
+                    if (_saveError != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      AppInlineValidationMessage(message: _saveError!),
+                    ],
+                    const SizedBox(height: AppSpacing.sm),
+                    AppButton(
+                      label: 'Cancel',
+                      style: AppButtonStyle.secondary,
+                      onPressed: _isSaving
+                          ? null
+                          : () => Navigator.pop(context),
+                    ),
                   ],
-                  const SizedBox(height: AppSpacing.sm),
-                  AppButton(
-                    label: 'Cancel',
-                    style: AppButtonStyle.secondary,
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -162,7 +167,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   /// Saves before leaving, so a failed update keeps the form and its edits
   /// on screen for a retry. Pops the saved [Profile] on success.
   Future<void> _save() async {
-    if (_isSaving || !_formKey.currentState!.validate()) return;
+    if (_isSaving || !validateAndReveal(_formKey.currentState!)) return;
     final bio = _bioController.text.trim();
     final edited = Profile(
       id: widget.profile.id,

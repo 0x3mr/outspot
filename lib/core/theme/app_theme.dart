@@ -12,7 +12,7 @@ class AppColors {
   static const softLavender = Color(0xFFEDE4FF);
   static const paleCyan = Color(0xFFE0F7FF);
   static const midnightInk = Color(0xFF172033);
-  static const slateGray = Color(0xFF64748B);
+  static const slateGray = Color(0xFF526178);
   static const softBorder = Color(0xFFE7E5EF);
 
   static const primaryGradient = LinearGradient(
@@ -41,7 +41,7 @@ class AppTheme {
   static ThemeData get light {
     final scheme = ColorScheme(
       brightness: Brightness.light,
-      primary: AppColors.electricPurple,
+      primary: AppColors.deepViolet,
       onPrimary: Colors.white,
       primaryContainer: AppColors.softLavender,
       onPrimaryContainer: AppColors.deepViolet,
@@ -72,6 +72,9 @@ class AppTheme {
     );
 
     return base.copyWith(
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+      ),
       scaffoldBackgroundColor: AppColors.lavenderMist,
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.lavenderMist,
@@ -176,7 +179,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.electricPurple,
+          backgroundColor: AppColors.deepViolet,
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -197,7 +200,7 @@ class AppTheme {
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.electricPurple,
+        backgroundColor: AppColors.deepViolet,
         foregroundColor: Colors.white,
         shape: CircleBorder(),
       ),

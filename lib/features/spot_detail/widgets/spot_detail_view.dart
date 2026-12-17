@@ -557,23 +557,25 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _spot.author.displayName ?? 'Unknown',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.midnightInk,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _spot.author.displayName ?? 'Unknown',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.midnightInk,
+                      ),
                     ),
-                  ),
-                  Text(
-                    '@${_spot.author.username}',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: AppColors.slateGray,
+                    Text(
+                      '@${_spot.author.username}',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.slateGray,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -612,13 +614,14 @@ class _SpotDetailViewState extends State<SpotDetailView> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.softBorder),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+      child: Wrap(
+        alignment: WrapAlignment.spaceAround,
         children: [
           _SocialActionButton(
             icon: _isLiked
                 ? Icons.favorite_rounded
                 : Icons.favorite_border_rounded,
+            semanticLabel: _isLiked ? 'Unlike spot' : 'Like spot',
             label: '${_spot.likeCount ?? 0}',
             color: _isLiked ? AppColors.electricPurple : AppColors.midnightInk,
             onTap: _isTogglingLike ? null : _toggleLike,
@@ -633,6 +636,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
           ),
           _SocialActionButton(
             icon: Icons.chat_bubble_outline_rounded,
+            semanticLabel: 'Comments',
             label: '${_comments.length}',
             onTap: null,
           ),
@@ -747,21 +751,19 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              spacing: AppSpacing.xs,
                               children: [
-                                Flexible(
-                                  child: Text(
-                                    _commentAuthorName(comment.author),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 12,
-                                      color: AppColors.midnightInk,
-                                    ),
+                                Text(
+                                  _commentAuthorName(comment.author),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                    color: AppColors.midnightInk,
                                   ),
                                 ),
-                                const SizedBox(width: AppSpacing.xs),
                                 Text(
                                   _formatCommentTime(comment.createdAt),
                                   style: const TextStyle(
@@ -802,6 +804,8 @@ class _SpotDetailViewState extends State<SpotDetailView> {
               child: TextField(
                 controller: _commentController,
                 enabled: hasRepo && !_isSubmittingComment,
+                minLines: 1,
+                maxLines: 4,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _submitComment(),
                 decoration: InputDecoration(
@@ -853,12 +857,14 @@ class _SocialActionButton extends StatelessWidget {
   const _SocialActionButton({
     required this.icon,
     required this.label,
+    this.semanticLabel,
     required this.onTap,
     this.color = AppColors.midnightInk,
   });
 
   final IconData icon;
   final String label;
+  final String? semanticLabel;
   final VoidCallback? onTap;
   final Color color;
 
@@ -868,20 +874,24 @@ class _SocialActionButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: color,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, semanticLabel: semanticLabel, size: 18, color: color),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

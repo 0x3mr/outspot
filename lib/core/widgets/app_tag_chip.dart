@@ -20,7 +20,9 @@ class AppTagChip extends StatelessWidget {
       return Container(
         decoration: const ShapeDecoration(
           shape: StadiumBorder(),
-          gradient: AppColors.primaryGradient,
+          gradient: LinearGradient(
+            colors: [AppColors.deepViolet, Color(0xFF0E7490)],
+          ),
         ),
         // The chip's Material otherwise fills with the light canvas colour,
         // hiding the gradient behind the white label.

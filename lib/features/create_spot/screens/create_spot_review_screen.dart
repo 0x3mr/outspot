@@ -189,7 +189,7 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
       child: Scaffold(
         appBar: AppBar(title: const Text('Review your spot')),
         body: ListView(
-          padding: AppSpacing.page,
+          padding: AppSpacing.pageFor(MediaQuery.sizeOf(context).width),
           children: [
             Text(
               'Check your spot before publishing',
@@ -299,10 +299,12 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
                             color: theme.colorScheme.primary,
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            '${args.coordinates!.latitude.toStringAsFixed(4)}°, ${args.coordinates!.longitude.toStringAsFixed(4)}°',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                          Flexible(
+                            child: Text(
+                              '${args.coordinates!.latitude.toStringAsFixed(4)}°, ${args.coordinates!.longitude.toStringAsFixed(4)}°',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ],
@@ -311,7 +313,7 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
                     const SizedBox(height: AppSpacing.md),
                     Text(args.caption, style: theme.textTheme.bodyMedium),
                     const SizedBox(height: AppSpacing.md),
-                    Row(
+                    Wrap(
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(

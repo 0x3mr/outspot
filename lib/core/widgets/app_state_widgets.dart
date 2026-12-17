@@ -22,19 +22,26 @@ class AppEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppPagePadding(
     child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 44, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 12),
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Text(message, textAlign: TextAlign.center),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 20),
-            AppButton(label: actionLabel!, onPressed: onAction, expand: false),
+      child: SingleChildScrollView(
+        primary: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 44, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(height: 12),
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 20),
+              AppButton(
+                label: actionLabel!,
+                onPressed: onAction,
+                expand: false,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     ),
   );
@@ -88,9 +95,8 @@ class AppSubmitButton extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    height: 48,
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 48),
     child: FilledButton(
       onPressed: enabled && !isSubmitting ? onPressed : null,
       child: isSubmitting

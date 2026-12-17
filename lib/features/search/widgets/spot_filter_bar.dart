@@ -101,6 +101,7 @@ class _SpotFilterBarState extends State<SpotFilterBar> {
           isLabelVisible: optionCount > 0,
           label: Text('$optionCount'),
           child: IconButton.filledTonal(
+            style: IconButton.styleFrom(minimumSize: const Size.square(48)),
             tooltip: 'Filters',
             icon: const Icon(Icons.tune_rounded),
             onPressed: () => _openFilters(provider),

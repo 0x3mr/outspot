@@ -40,8 +40,22 @@ class AppTextField extends StatelessWidget {
     maxLines: obscureText ? 1 : maxLines,
     decoration: InputDecoration(
       labelText: label,
+      errorMaxLines: 4,
       hintText: hintText,
       suffixIcon: suffixIcon,
     ),
   );
+}
+
+/// Validation may add several lines above the currently visible submit button.
+bool validateAndReveal(FormState form) {
+  final invalid = form.validateGranularly();
+  if (invalid.isEmpty) return true;
+  final field = invalid.first;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (field.mounted) {
+      Scrollable.ensureVisible(field.context, alignment: 0.25);
+    }
+  });
+  return false;
 }
