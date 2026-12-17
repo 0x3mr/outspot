@@ -7,16 +7,18 @@ abstract final class SpotValidation {
   static String? caption(String? value) {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return 'Add a caption for your spot';
-    if (text.runes.length > maxCaption)
+    if (text.runes.length > maxCaption) {
       return 'Caption exceeds $maxCaption characters';
+    }
     return null;
   }
 
   static String? comment(String value) {
     final text = value.trim();
     if (text.isEmpty) return 'Enter a comment before sending.';
-    if (text.runes.length > maxComment)
+    if (text.runes.length > maxComment) {
       return 'Comment exceeds $maxComment characters.';
+    }
     return null;
   }
 

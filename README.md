@@ -159,7 +159,7 @@ Apply `202612170001_write_integrity.sql` after the vocabulary migration with `su
 
 Both buckets allow public downloads. Only the authenticated user's UUID folder permits metadata reads, uploads, replacements and removal. The database checks URL shape and owner path. It cannot establish that the host belongs to the configured project or that a file exists. The client checks the configured bucket URL before creating a spot or removing a photo. Storage cleanup after deletion or failed publication is best effort. Check for orphan files after interrupted requests.
 
-Run `supabase/tests/integrity.sql` in a disposable PostgreSQL policy fixture only. It exercises metadata writes directly. On Supabase use the Storage API with two test accounts to confirm public download, owner replacement and removal, and rejection of writes to the other account's path in each bucket.
+Run `bash supabase/tests/run_local.sh` with PostgreSQL tools on PATH to test both SQL suites in a temporary, socket-only cluster with simulated Auth and Storage tables. Use `integrity.sql` only in this fixture. It exercises metadata writes directly. On Supabase use the Storage API with two test accounts to confirm public download, owner replacement and removal, and rejection of writes to the other account's path in each bucket.
 
 ## Phase 2 Contract
 
