@@ -127,6 +127,18 @@ The Supabase Free plan currently includes two active projects, 500 MB database s
 
 Email confirmation is controlled by the Supabase project's Auth settings. The app returns confirmation links to `com.example.outspot://login-callback`. Add that URL to the project's Auth redirect allow list; Android is configured to open it. The application ID and redirect scheme are still the starter project's `com.example.outspot` and should be changed together before release.
 
+### Release configuration check
+
+Compare the project ref and publishable key with the intended project's Connect panel. Run the following from the repository root, substituting that ref. The check rejects extra defines, preview mode, other URLs and non-publishable key formats before compilation. A key's prefix alone cannot confirm project membership. Verify sign-in and a test write on the intended project.
+
+```bash
+dart tool/check_release.dart <project-ref> && flutter build apk --release --dart-define-from-file=supabase_config.json
+git log --all --name-only --format= -i -G 'service.role|sb_secret_|eyJ[A-Za-z0-9_-]{15}|gh[pousr]_|github_pat_|PRIVATE KEY|(password|token|secret|api_key)\s*[:=]|postgres(ql)?://'
+git log --all --name-only --format= | sort -u | grep -Ei '(\.env|\.pem|\.jks|key.properties|supabase_config.*json|keystore)'
+```
+
+Review matches privately, including deleted files. If a privileged credential leaks, revoke or rotate it immediately in the issuing service, update server secrets, audit usage, remove it from builds and coordinate history cleanup with maintainers. Never put a replacement in the app. The current release variant uses debug signing for local course testing. Use a dedicated signing key before distribution.
+
 ### Database access rules
 
 RLS and column grants apply together. Authenticated writes check the owner against `auth.uid()`. Clients cannot change ownership or creation times.
