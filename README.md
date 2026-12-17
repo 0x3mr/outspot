@@ -127,6 +127,20 @@ The Supabase Free plan currently includes two active projects, 500 MB database s
 
 Email confirmation is controlled by the Supabase project's Auth settings. The app returns confirmation links to `com.example.outspot://login-callback`. Add that URL to the project's Auth redirect allow list; Android is configured to open it. The application ID and redirect scheme are still the starter project's `com.example.outspot` and should be changed together before release.
 
+### Database access rules
+
+RLS and column grants apply together. Authenticated writes check the owner against `auth.uid()`. Clients cannot change ownership or creation times.
+
+| Table | Read | Insert | Update | Delete |
+| --- | --- | --- | --- | --- |
+| profiles | Public | Signup trigger or own missing profile | Own profile fields | No client delete |
+| spots | Public | Own | Own content | Own, cascading to likes, saves and comments |
+| spot_likes | Public | Own, once per spot | None | Own |
+| saved_spots | Owner only | Own, once per spot | None | Own |
+| comments | Public | Own | None | Own |
+
+Run `psql -X -v ON_ERROR_STOP=1 -f supabase/tests/access.sql` against an isolated migrated test database as postgres. The transaction creates two temporary identities, switches roles and rolls back.
+
 ## Phase 2 Contract
 
 The `Profile`, `Spot`, `Comment`, route names, and `SpotRepository` contract are carried forward from Phase 1. Supabase access stays behind repositories and Provider state; auth and profile screens now call the auth provider for real account actions.
