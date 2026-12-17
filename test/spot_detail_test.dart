@@ -87,6 +87,69 @@ void main() {
     expect(find.text('Great coffee here!'), findsOneWidget);
   });
 
+  testWidgets('failed writes preserve the draft and counts until retry', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = _OfflineWrites();
+    final spot = sampleSpots.first;
+    final before = await repo.listComments(spot.id);
+    await tester.pumpWidget(
+      wrapDetail(
+        spot: spot,
+        spotRepository: repo,
+        authRepository: MockAuthRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> rejected(Finder action, String message) async {
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+    }
+
+    await rejected(find.text('24'), 'Could not update like. Try again.');
+    expect(find.text('24'), findsOneWidget);
+    expect(await repo.isSpotLiked(spot.id), isFalse);
+    await rejected(
+      find.text('Save'),
+      'Could not update saved places. Try again.',
+    );
+    expect(find.text('Save'), findsOneWidget);
+    expect(await repo.isSpotSaved(spot.id), isFalse);
+
+    final send = find.byTooltip('Post comment');
+    await tester.enterText(find.byType(TextField), 'x' * 2001);
+    await rejected(send, 'Comment exceeds 2000 characters.');
+    expect(repo.attempts, 0);
+    await tester.enterText(find.byType(TextField), '  Still here  ');
+    await rejected(send, 'Could not post comment. Try again.');
+    expect(repo.attempts, 1);
+    expect(find.text('  Still here  '), findsOneWidget);
+    expect(await repo.listComments(spot.id), before);
+
+    repo.offline = false;
+    for (final action in [send, find.text('24'), find.text('Save')]) {
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('25'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(await repo.isSpotSaved(spot.id), isTrue);
+    expect(await repo.isSpotLiked(spot.id), isTrue);
+    expect(find.text('  Still here  '), findsNothing);
+    final comments = await repo.listComments(spot.id);
+    expect(comments, hasLength(before.length + 1));
+    expect(comments.where((c) => c.text == 'Still here'), hasLength(1));
+  });
+
   testWidgets('owner sees edit/delete controls while non-owner does not', (
     tester,
   ) async {
@@ -348,4 +411,29 @@ class _NoProfileAuthRepository extends MockAuthRepository {
 
   @override
   Future<Profile?> currentProfile() async => null;
+}
+
+class _OfflineWrites extends MockSpotRepository {
+  _OfflineWrites() : super(savedSpotIds: const {});
+  bool offline = true;
+  int attempts = 0;
+
+  @override
+  Future<void> likeSpot(String id) async {
+    if (offline) throw StateError('offline');
+    return super.likeSpot(id);
+  }
+
+  @override
+  Future<void> saveSpot(String id) async {
+    if (offline) throw StateError('offline');
+    return super.saveSpot(id);
+  }
+
+  @override
+  Future<Comment> addComment(Comment comment) async {
+    attempts++;
+    if (offline) throw StateError('offline');
+    return super.addComment(comment);
+  }
 }

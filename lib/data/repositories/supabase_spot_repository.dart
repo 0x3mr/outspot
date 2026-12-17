@@ -296,8 +296,9 @@ class SupabaseSpotRepository implements SpotRepository {
     final owner = _client.auth.currentUser?.id;
     if (photoReference == null || owner == null) return null;
     final file = photoReference.split('/').last;
-    if (!RegExp(r'^[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp)$').hasMatch(file))
+    if (!RegExp(r'^[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp)$').hasMatch(file)) {
       return null;
+    }
     final path = '$owner/$file';
     final expected = _client.storage.from('spot-images').getPublicUrl(path);
     return photoReference == expected ? path : null;

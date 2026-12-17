@@ -245,6 +245,35 @@ Run on a real Android build against the Supabase project (`--dart-define-from-fi
 | Expired session (sign out on another device or revoke) | The next action asks the user to sign in again; nothing is reported as saved. |
 | Empty feed (no spots) | **No spots yet** empty state; pull to refresh still works. |
 
+### Phase 3 regression record (#68)
+
+2026-12-17 · Codex · Outspot 1.0.0+1 · Flutter 3.47.7 on Linux · headless, no release APK. Formatting and analysis passed, 122 tests passed with `flutter test --no-pub --concurrency=1`, and both isolated PostgreSQL suites passed. No live Auth, Storage, GPS, tile delivery or device persistence was exercised.
+
+Use the numbered core journey and recovery cases above on the merged Android release candidate after #70, #71, #72 and #75. Record date, tester, device, version, commit and pass/fail per row. Run restart checks **before** deleting the spot, then verify deletion after another restart. Link any failure to reproduction steps.
+
+| README case | Headless coverage that passed | Android RC |
+| --- | --- | --- |
+| 1 | Registration validation, rejected sign-in and retry | Pending email confirmation and real session |
+| 2 | Feed loading, ordering, refresh and paging | Pending live paging |
+| 3 | Marker placement and detail routing | Pending tiles and marker tap |
+| 4 | Location timeout and pin validation | Pending GPS and manual pin confirmation |
+| 5 | Picker fixture, options, review and double-submit guard | Pending camera, gallery and upload |
+| 6 | Created spot and matching marker coordinates | Pending shared photo and data |
+| 7 | Combined filters, no match and reset | Pending backend results |
+| 8 | Like, save, comment and retry | Pending two accounts and persistence |
+| 9 | Profile editing and comment attribution | Pending live propagation |
+| 10 | Owner controls, edit, cancel, delete and SQL cascades | Pending live deletion and object cleanup |
+| 11 | In-memory state only | Pending force-stop and restart |
+| Deny location | Fallback UI | Pending OS permission recovery |
+| Cancel picker | Draft preserved | Pending native cancellation |
+| Repeat publish | Single submission | Pending live row count |
+| Offline screens | Feed, map, Saved and Profile error states | Pending network loss and recovery |
+| Offline publish | Cleanup callback and retry | Pending orphan check |
+| Offline interactions | Counts and draft retained, successful retry | Pending network interruption |
+| Filters offline | Error distinct from no match | Pending live queries |
+| Expired session | Protected screens tested | Pending token expiry and revocation |
+| Empty feed | Empty state and pull to refresh | Pending isolated empty project |
+
 ## Known Limitations
 
 - **Database migration:** `supabase/migrations/202612040001_spot_vocabulary_values.sql` rewrites old tag and budget labels to vocabulary values. Run `supabase db push` on the shared project before the demo; until then, older spots keep their labels and don't match filters.
