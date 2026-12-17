@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:outspot/core/navigation/app_router.dart';
 import 'package:outspot/core/widgets/app_state_widgets.dart';
 import 'package:outspot/data/repositories/auth_error_messages.dart';
 import 'package:outspot/data/repositories/auth_provider.dart';
@@ -271,6 +272,65 @@ void main() {
     expect(find.text(AuthErrorMessages.missingProfile), findsOneWidget);
     expect(repo.uploadCount, 0);
     expect(repo.createCount, 0);
+  });
+
+  testWidgets('composer sends selected tags and replacement budget to review', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AuthProvider(MockAuthRepository()),
+        child: MaterialApp(
+          onGenerateRoute: AppRouter.onGenerateRoute,
+          home: CreateSpotDetailsScreen(
+            pickImage: (_) async => XFile.fromData(
+              _samplePngBytes,
+              name: 'spot.png',
+              mimeType: 'image/png',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Place name'),
+      '  Garden  ',
+    );
+    final caption = find.widgetWithText(TextFormField, 'Caption');
+    await tester.enterText(caption, 'x' * 281);
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Preview spot'),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.enterText(caption, '  A shady bench  ');
+    await tester.pump();
+    for (final label in [
+      'Choose from Gallery',
+      'Peaceful',
+      'Quiet',
+      'Peaceful',
+      'Free',
+      'Under 100 EGP',
+      'Preview spot',
+    ]) {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byType(CreateSpotReviewScreen), findsOneWidget);
+    expect(find.text('A shady bench'), findsWidgets);
+    expect(find.text('#Quiet'), findsOneWidget);
+    expect(find.text('#Peaceful'), findsNothing);
+    expect(find.text('Budget: Under 100 EGP'), findsOneWidget);
   });
 
   testWidgets('composer stores vocabulary values and shows their labels', (

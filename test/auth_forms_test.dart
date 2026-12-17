@@ -6,7 +6,9 @@ import 'package:outspot/data/repositories/auth_repository.dart';
 import 'package:outspot/data/repositories/mock_auth_repository.dart';
 import 'package:outspot/features/auth/auth_validators.dart';
 import 'package:outspot/features/auth/screens/register_screen.dart';
+import 'package:outspot/models/profile.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 void main() {
   group('AuthValidators', () {
@@ -105,6 +107,28 @@ void main() {
       expect(find.text('Feed stub'), findsOneWidget);
     });
 
+    testWidgets('rejected credentials keep the form available for retry', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _authApp(isRegistering: false, repository: _RejectFirstLogin()),
+      );
+      final submit = find.widgetWithText(FilledButton, 'Sign in');
+      await tester.enterText(_field('Email'), 'maya@example.org');
+      await tester.enterText(_field('Password'), 'wrong');
+      await tester.tap(submit);
+      await tester.pump(RegisterScreen.mockSubmitDelay);
+      await tester.pumpAndSettle();
+      expect(find.text('Email or password is incorrect.'), findsOneWidget);
+      expect(find.text('Feed stub'), findsNothing);
+      expect(find.text('maya@example.org'), findsOneWidget);
+      await tester.enterText(_field('Password'), 'correct');
+      await tester.tap(submit);
+      await tester.pump(RegisterScreen.mockSubmitDelay);
+      await tester.pumpAndSettle();
+      expect(find.text('Feed stub'), findsOneWidget);
+    });
+
     testWidgets('links to registration', (tester) async {
       await tester.pumpWidget(_authApp(isRegistering: false));
 
@@ -196,29 +220,32 @@ void main() {
   });
 }
 
-Widget _authApp({bool isRegistering = true, VoidCallback? onFeedOpened}) =>
-    MultiProvider(
-      providers: [
-        Provider<AuthRepository>(create: (_) => MockAuthRepository()),
-        ChangeNotifierProvider(
-          create: (context) => AuthProvider(context.read<AuthRepository>()),
-        ),
-      ],
-      child: MaterialApp(
-        onGenerateInitialRoutes: (_) => [
-          MaterialPageRoute<void>(
-            builder: (_) => RegisterScreen(isRegistering: isRegistering),
-          ),
-        ],
-        onGenerateRoute: (settings) {
-          if (settings.name == AppRoutes.feed) onFeedOpened?.call();
-          return MaterialPageRoute<void>(
-            settings: settings,
-            builder: (_) => const Scaffold(body: Text('Feed stub')),
-          );
-        },
+Widget _authApp({
+  bool isRegistering = true,
+  VoidCallback? onFeedOpened,
+  AuthRepository? repository,
+}) => MultiProvider(
+  providers: [
+    Provider<AuthRepository>(create: (_) => repository ?? MockAuthRepository()),
+    ChangeNotifierProvider(
+      create: (context) => AuthProvider(context.read<AuthRepository>()),
+    ),
+  ],
+  child: MaterialApp(
+    onGenerateInitialRoutes: (_) => [
+      MaterialPageRoute<void>(
+        builder: (_) => RegisterScreen(isRegistering: isRegistering),
       ),
-    );
+    ],
+    onGenerateRoute: (settings) {
+      if (settings.name == AppRoutes.feed) onFeedOpened?.call();
+      return MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => const Scaffold(body: Text('Feed stub')),
+      );
+    },
+  ),
+);
 
 Finder _field(String label) => find.widgetWithText(TextFormField, label);
 
@@ -227,3 +254,16 @@ bool _isObscured(WidgetTester tester, String label) => tester
       find.descendant(of: _field(label), matching: find.byType(TextField)),
     )
     .obscureText;
+
+class _RejectFirstLogin extends MockAuthRepository {
+  @override
+  Future<Profile> signIn({
+    required String email,
+    required String password,
+  }) async {
+    if (password == 'wrong') {
+      throw const AuthException('Rejected', code: 'invalid_credentials');
+    }
+    return super.signIn(email: email, password: password);
+  }
+}
