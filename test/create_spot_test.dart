@@ -214,12 +214,19 @@ void main() {
 
       // 3. Double-tap while in flight only publishes once
       repo.failCreate = false;
+      repo.upload = Completer<String>();
       repo.createCompleter = Completer<Spot>();
       await tester.tap(find.byType(AppSubmitButton));
       await tester.pump();
       await tester.tap(find.byType(AppSubmitButton));
       await tester.pump();
       expect(repo.uploadCount, 2);
+      expect(find.text('Uploading photo…'), findsOneWidget);
+      expect(find.text('Spot published!'), findsNothing);
+      repo.upload!.complete('fixture.jpg');
+      await tester.pump();
+      expect(find.text('Publishing spot…'), findsOneWidget);
+      expect(find.text('Spot published!'), findsNothing);
       repo.createCompleter!.complete(
         Spot(
           id: 'created-1',
@@ -373,21 +380,39 @@ void main() {
     expect(find.text('#Good for studying'), findsOneWidget);
     expect(find.text('Budget: Under 100 EGP'), findsOneWidget);
 
+    repo.loseResponse = true;
+    await tester.ensureVisible(find.text('Publish spot'));
+    await tester.tap(find.text('Publish spot'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Could not confirm publication'),
+      findsOneWidget,
+    );
+    expect(find.text('Spot published!'), findsNothing);
+    expect(repo.deletePhotoCount, 0);
+    final draft = repo.lastCreated!;
+    repo.loseResponse = false;
     await tester.ensureVisible(find.text('Publish spot'));
     await tester.tap(find.text('Publish spot'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Spot published!'), findsOneWidget);
     final created = repo.lastCreated!;
+    expect(repo.uploadCount, 1);
+    expect(created.id, draft.id);
+    expect(created.photoReference, draft.photoReference);
     expect(created.tags, ['good_for_studying', 'quiet']);
     expect(created.budgetLabel, 'under_100_egp');
   });
 }
 
 class _TrackingSpotRepository extends MockSpotRepository {
+  Completer<String>? upload;
   int uploadCount = 0;
   int deletePhotoCount = 0;
   int createCount = 0;
   bool failCreate = false;
+  bool loseResponse = false;
   Completer<Spot>? createCompleter;
   Spot? lastCreated;
 
@@ -397,6 +422,7 @@ class _TrackingSpotRepository extends MockSpotRepository {
     required String fileName,
   }) async {
     uploadCount++;
+    if (upload != null) return upload!.future;
     return super.uploadSpotPhoto(bytes: bytes, fileName: fileName);
   }
 
@@ -409,6 +435,7 @@ class _TrackingSpotRepository extends MockSpotRepository {
   Future<Spot> createSpot(Spot spot) async {
     createCount++;
     lastCreated = spot;
+    if (loseResponse) throw const PublishUnconfirmed();
     if (failCreate) throw StateError('db error');
     if (createCompleter != null) return createCompleter!.future;
     return super.createSpot(spot);

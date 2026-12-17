@@ -13,6 +13,7 @@ class Spot {
     this.tags = const [],
     this.budgetLabel,
     this.likeCount = 0,
+    this.isSaved = false,
   });
 
   final String id;
@@ -26,6 +27,24 @@ class Spot {
   final List<String> tags;
   final String? budgetLabel;
   final int? likeCount;
+  final bool isSaved;
+
+  Spot withSaved(bool saved) => saved == isSaved
+      ? this
+      : Spot(
+          id: id,
+          author: author,
+          caption: caption,
+          createdAt: createdAt,
+          placeName: placeName,
+          latitude: latitude,
+          longitude: longitude,
+          photoReference: photoReference,
+          tags: tags,
+          budgetLabel: budgetLabel,
+          likeCount: likeCount,
+          isSaved: saved,
+        );
 
   factory Spot.fromMap(Map<String, dynamic> map) => Spot(
     id: map['id'] as String,
@@ -38,6 +57,7 @@ class Spot {
     photoReference: map['photo_reference'] as String?,
     tags: List<String>.from(map['tags'] as List? ?? const []),
     budgetLabel: map['budget_label'] as String?,
+    isSaved: (map['saved_spots'] as List?)?.isNotEmpty ?? false,
     likeCount: map['like_count'] as int? ?? _embeddedCount(map['likes']) ?? 0,
   );
 

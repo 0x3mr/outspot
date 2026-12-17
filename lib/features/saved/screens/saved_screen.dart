@@ -27,12 +27,16 @@ class _SavedScreenState extends State<SavedScreen> {
 
   Future<List<Spot>> _load() => context.read<SpotRepository>().listSavedSpots();
 
-  Future<void> _reload() {
+  Future<void> _reload() async {
     final savedSpots = _load();
     setState(() {
       _savedSpots = savedSpots;
     });
-    return savedSpots;
+    try {
+      await savedSpots;
+    } catch (_) {
+      // FutureBuilder displays the failure. RefreshIndicator needs completion.
+    }
   }
 
   @override

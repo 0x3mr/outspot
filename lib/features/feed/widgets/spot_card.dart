@@ -44,8 +44,11 @@ class SpotCard extends StatelessWidget {
                             color: Colors.white.withValues(alpha: 0.6),
                           ),
                         ),
-                        child: const Icon(
-                          Icons.bookmark_border_rounded,
+                        child: Icon(
+                          spot.isSaved
+                              ? Icons.bookmark_rounded
+                              : Icons.bookmark_border_rounded,
+                          semanticLabel: spot.isSaved ? 'Saved' : 'Not saved',
                           size: 19,
                           color: AppColors.midnightInk,
                         ),

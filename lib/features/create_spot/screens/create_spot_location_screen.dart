@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/navigation/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/recoverable_tiles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_page_padding.dart';
 
@@ -159,12 +160,7 @@ class _CreateSpotLocationScreenState extends State<CreateSpotLocationScreen> {
                         },
                       ),
                       children: [
-                        TileLayer(
-                          urlTemplate:
-                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.outspot.app',
-                          maxZoom: 19,
-                        ),
+                        const RecoverableTiles(),
                         const RichAttributionWidget(
                           alignment: AttributionAlignment.bottomRight,
                           attributions: [

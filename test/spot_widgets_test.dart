@@ -122,6 +122,30 @@ void main() {
     expect(find.byIcon(Icons.photo_camera_back_rounded), findsOneWidget);
   });
 
+  testWidgets('failed network image keeps the card usable', (tester) async {
+    var opened = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SpotCard(
+            spot: Spot(
+              id: 'bad',
+              author: sampleSpots.first.author,
+              caption: 'Still readable',
+              createdAt: DateTime.utc(2026),
+              photoReference: 'https://example.invalid/broken.jpg',
+            ),
+            onTap: () => opened = true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Outspot place preview'), findsOneWidget);
+    await tester.tap(find.text('Still readable'));
+    expect(opened, isTrue);
+  });
+
   testWidgets('spot detail renders a fixture', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

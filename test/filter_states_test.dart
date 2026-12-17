@@ -35,6 +35,24 @@ Future<SpotProvider> _pump(
 const _refreshError = 'Could not update spots. Check your connection.';
 
 void main() {
+  testWidgets('bookmark follows persisted saves and unsaves on feed cards', (
+    tester,
+  ) async {
+    final repo = MockSpotRepository(savedSpotIds: {'spot-1'});
+    final provider = await _pump(tester, const FeedScreen(), repository: repo);
+    final card = find.widgetWithText(SpotCard, 'Sample Cafe');
+    Finder icon(IconData icon) =>
+        find.descendant(of: card, matching: find.byIcon(icon));
+    expect(icon(Icons.bookmark_rounded), findsOneWidget);
+    await provider.unsaveSpot('spot-1');
+    await tester.pump();
+    expect(icon(Icons.bookmark_border_rounded), findsOneWidget);
+    await provider.saveSpot('spot-1');
+    await provider.loadSpots();
+    await tester.pumpAndSettle();
+    expect(icon(Icons.bookmark_rounded), findsOneWidget);
+  });
+
   testWidgets('feed shows a no-match view, active chips, and recovers', (
     tester,
   ) async {

@@ -16,6 +16,8 @@ class SpotProvider extends ChangeNotifier {
   String? _error;
   SpotFilter _filter = SpotFilter.none;
   int _loadGeneration = 0;
+  int _successfulLoads = 0;
+  int get successfulLoads => _successfulLoads;
   int _savedRevision = 0;
   int _postsRevision = 0;
 
@@ -61,6 +63,7 @@ class SpotProvider extends ChangeNotifier {
         filter: _filter,
       );
       if (generation == _loadGeneration) {
+        _successfulLoads++;
         _spots = spots;
         _hasMore = spots.length >= pageSize;
       }
@@ -141,15 +144,19 @@ class SpotProvider extends ChangeNotifier {
 
   Future<void> saveSpot(String id) async {
     await _repository.saveSpot(id);
-    _markSavedChanged();
+    _markSavedChanged(id, true);
   }
 
   Future<void> unsaveSpot(String id) async {
     await _repository.unsaveSpot(id);
-    _markSavedChanged();
+    _markSavedChanged(id, false);
   }
 
-  void _markSavedChanged() {
+  void _markSavedChanged(String id, bool saved) {
+    _spots = [
+      for (final spot in _spots)
+        if (spot.id == id) spot.withSaved(saved) else spot,
+    ];
     _savedRevision++;
     notifyListeners();
   }

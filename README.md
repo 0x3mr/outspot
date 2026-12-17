@@ -155,6 +155,8 @@ Run `psql -X -v ON_ERROR_STOP=1 -f supabase/tests/access.sql` against an isolate
 
 ### Write integrity and storage
 
+Apply `202612170002_retry_keys.sql` after the integrity migration before running this client. Spot and comment submissions use a unique per-author draft key. On an uncertain publish result, retry from the same review screen to reuse the photo and recover the existing row. Leaving that screen or restarting discards the retry key. Check the feed before creating another draft.
+
 Apply `202612170001_write_integrity.sql` after the vocabulary migration with `supabase db push`. Existing rows remain readable. Before validating the new constraints, review older rows with incomplete coordinates, long captions or nonstandard image URLs with their owners. Such rows may require correction before edits.
 
 Both buckets allow public downloads. Only the authenticated user's UUID folder permits metadata reads, uploads, replacements and removal. The database checks URL shape and owner path. It cannot establish that the host belongs to the configured project or that a file exists. The client checks the configured bucket URL before creating a spot or removing a photo. Storage cleanup after deletion or failed publication is best effort. Check for orphan files after interrupted requests.

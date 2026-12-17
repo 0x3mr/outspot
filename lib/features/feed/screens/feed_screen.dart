@@ -121,7 +121,13 @@ class _RefreshErrorBanner extends StatelessWidget {
                   style: TextStyle(color: colors.onErrorContainer),
                 ),
               ),
-              TextButton(onPressed: onRetry, child: const Text('Retry')),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.onErrorContainer,
+                ),
+                onPressed: onRetry,
+                child: const Text('Retry'),
+              ),
             ],
           ),
         ),

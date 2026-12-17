@@ -40,6 +40,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
   bool _isTogglingLike = false;
   bool _isTogglingSave = false;
   bool _isSubmittingComment = false;
+  Comment? _pendingComment;
   bool _isMutatingSpot = false;
 
   SpotRepository? get _repository => _maybeRead<SpotRepository>(context);
@@ -66,6 +67,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
   void didUpdateWidget(covariant SpotDetailView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.spot.id != oldWidget.spot.id) {
+      _pendingComment = null;
       _spot = widget.spot;
       if (_repository == null) {
         _comments = sampleComments
@@ -222,19 +224,24 @@ class _SpotDetailViewState extends State<SpotDetailView> {
 
     setState(() => _isSubmittingComment = true);
     try {
-      final created = await repo.addComment(
-        Comment(
+      if (_pendingComment?.text != trimmed ||
+          _pendingComment?.author.id != author.id) {
+        _pendingComment = Comment(
           id: 'comment-${DateTime.now().microsecondsSinceEpoch}',
           spotId: _spot.id,
           author: author,
           text: trimmed,
           createdAt: DateTime.now().toUtc(),
-        ),
-      );
+        );
+      }
+      final created = await repo.addComment(_pendingComment!);
+      _pendingComment = null;
       if (!mounted) return;
       _commentController.clear();
       setState(() {
-        _comments = [..._comments, created];
+        if (!_comments.any((c) => c.id == created.id)) {
+          _comments = [..._comments, created];
+        }
         _commentsError = null;
       });
     } catch (_) {
@@ -824,7 +831,15 @@ class _SpotDetailViewState extends State<SpotDetailView> {
               IconButton.filled(
                 tooltip: 'Post comment',
                 onPressed: _isSubmittingComment ? null : _submitComment,
-                icon: const Icon(Icons.send_rounded),
+                icon: _isSubmittingComment
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: 'Posting comment',
+                        ),
+                      )
+                    : const Icon(Icons.send_rounded),
               ),
             ],
           ],

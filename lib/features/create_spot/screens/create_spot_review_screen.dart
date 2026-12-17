@@ -53,7 +53,10 @@ class CreateSpotReviewScreen extends StatefulWidget {
 
 class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
   bool _isPublishing = false;
+  bool _uploading = false;
+  late final _requestId = 'spot-${DateTime.now().microsecondsSinceEpoch}';
   String? _publishError;
+  String? _pendingPhoto;
 
   CreateSpotReviewArgs get args => widget.args;
 
@@ -83,6 +86,7 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
 
     setState(() {
       _isPublishing = true;
+      _uploading = args.photoBytes != null && _pendingPhoto == null;
       _publishError = null;
     });
 
@@ -92,16 +96,19 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
 
     try {
       if (args.photoBytes != null) {
-        uploadedPhotoUrl = await repository.uploadSpotPhoto(
-          bytes: args.photoBytes!,
-          fileName: args.photoFileName ?? 'spot.jpg',
-        );
+        uploadedPhotoUrl =
+            _pendingPhoto ??
+            await repository.uploadSpotPhoto(
+              bytes: args.photoBytes!,
+              fileName: args.photoFileName ?? 'spot.jpg',
+            );
       } else {
         uploadedPhotoUrl = args.photoReference;
       }
 
+      if (mounted) setState(() => _uploading = false);
       final spot = Spot(
-        id: 'spot-${DateTime.now().microsecondsSinceEpoch}',
+        id: _requestId,
         author: author,
         placeName: args.placeName.trim(),
         caption: args.caption.trim(),
@@ -125,7 +132,16 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
           ),
         );
       Navigator.popUntil(context, (route) => route.isFirst);
+    } on PublishUnconfirmed {
+      _pendingPhoto = uploadedPhotoUrl;
+      if (!mounted) return;
+      setState(() {
+        _isPublishing = false;
+        _publishError =
+            'Could not confirm publication. Retry here to check without posting twice.';
+      });
     } catch (_) {
+      _pendingPhoto = null;
       if (uploadedPhotoUrl != null && args.photoBytes != null) {
         try {
           await repository.deleteSpotPhoto(uploadedPhotoUrl);
@@ -168,198 +184,211 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Review your spot')),
-      body: ListView(
-        padding: AppSpacing.page,
-        children: [
-          Text(
-            'Check your spot before publishing',
-            style: theme.textTheme.headlineSmall,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Make sure the details, tags, and budget are accurate.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+    return PopScope(
+      canPop: !_isPublishing,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Review your spot')),
+        body: ListView(
+          padding: AppSpacing.page,
+          children: [
+            Text(
+              'Check your spot before publishing',
+              style: theme.textTheme.headlineSmall,
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Make sure the details, tags, and budget are accurate.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-            elevation: 0,
-            color: theme.colorScheme.surfaceContainerLow,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      height: 180,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.secondaryContainer,
-                      ),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (args.photoBytes != null)
-                            Image.memory(args.photoBytes!, fit: BoxFit.cover)
-                          else
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.image,
-                                  size: 48,
-                                  color: theme.colorScheme.primary,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  args.photoReference ?? 'No photo attached',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          Positioned(
-                            bottom: AppSpacing.sm,
-                            left: AppSpacing.sm,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.65),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+            const SizedBox(height: AppSpacing.md),
+            Card(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              elevation: 0,
+              color: theme.colorScheme.surfaceContainerLow,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        height: 180,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.secondaryContainer,
+                        ),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (args.photoBytes != null)
+                              Image.memory(args.photoBytes!, fit: BoxFit.cover)
+                            else
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(
-                                    Icons.payments_outlined,
-                                    size: 14,
-                                    color: Colors.white,
+                                  Icon(
+                                    Icons.image,
+                                    size: 48,
+                                    color: theme.colorScheme.primary,
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(height: 4),
                                   Text(
-                                    _budgetText,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
+                                    args.photoReference ?? 'No photo attached',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                 ],
                               ),
+                            Positioned(
+                              bottom: AppSpacing.sm,
+                              left: AppSpacing.sm,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.65),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.payments_outlined,
+                                      size: 14,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      _budgetText,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      args.placeName,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (args.coordinates != null) ...[
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.location_on,
+                            size: 16,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${args.coordinates!.latitude.toStringAsFixed(4)}°, ${args.coordinates!.longitude.toStringAsFixed(4)}°',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    args.placeName,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  if (args.coordinates != null) ...[
-                    const SizedBox(height: 2),
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    Text(args.caption, style: theme.textTheme.bodyMedium),
+                    const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [
-                        Icon(
-                          Icons.location_on,
-                          size: 16,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${args.coordinates!.latitude.toStringAsFixed(4)}°, ${args.coordinates!.longitude.toStringAsFixed(4)}°',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'Budget: $_budgetText',
+                            style: TextStyle(
+                              color: theme.colorScheme.onPrimaryContainer,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: AppSpacing.sm),
+                    if (args.tags.isNotEmpty)
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final tag in args.tags)
+                            Chip(
+                              label: Text('#${SpotVocabulary.tagLabel(tag)}'),
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                            ),
+                        ],
+                      )
+                    else
+                      Text(
+                        'No tags added',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontStyle: FontStyle.italic,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                   ],
-                  const SizedBox(height: AppSpacing.md),
-                  Text(args.caption, style: theme.textTheme.bodyMedium),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          'Budget: $_budgetText',
-                          style: TextStyle(
-                            color: theme.colorScheme.onPrimaryContainer,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  if (args.tags.isNotEmpty)
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final tag in args.tags)
-                          Chip(
-                            label: Text('#${SpotVocabulary.tagLabel(tag)}'),
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                          ),
-                      ],
-                    )
-                  else
-                    Text(
-                      'No tags added',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontStyle: FontStyle.italic,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
+                ),
               ),
             ),
-          ),
-          if (_publishError != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            AppInlineValidationMessage(message: _publishError!),
+            if (_publishError != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              AppInlineValidationMessage(message: _publishError!),
+            ],
+            const SizedBox(height: AppSpacing.xl),
+            if (_isPublishing)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _uploading ? 'Uploading photo…' : 'Publishing spot…',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            AppSubmitButton(
+              label: 'Publish spot',
+              isSubmitting: _isPublishing,
+              onPressed: _publish,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppButton(
+              label: 'Edit details',
+              style: AppButtonStyle.secondary,
+              icon: Icons.edit_outlined,
+              onPressed: _isPublishing ? null : () => Navigator.pop(context),
+            ),
           ],
-          const SizedBox(height: AppSpacing.xl),
-          AppSubmitButton(
-            label: 'Publish spot',
-            isSubmitting: _isPublishing,
-            onPressed: _publish,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'Edit details',
-            style: AppButtonStyle.secondary,
-            icon: Icons.edit_outlined,
-            onPressed: _isPublishing ? null : () => Navigator.pop(context),
-          ),
-        ],
+        ),
       ),
     );
   }

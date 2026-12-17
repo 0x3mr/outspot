@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/recoverable_tiles.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/fixtures/sample_data.dart';
 import '../../../data/repositories/spot_provider.dart';
@@ -162,11 +163,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
           children: [
             // ── Tile layer (OpenStreetMap) ──
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.outspot.app',
-              maxZoom: 19,
-            ),
+            RecoverableTiles(refresh: provider?.successfulLoads ?? 0),
 
             // ── Markers ──
             MarkerLayer(markers: _buildMarkers(mappableSpots, selectedSpot)),
