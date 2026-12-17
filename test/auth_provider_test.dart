@@ -34,6 +34,21 @@ void main() {
         code: 'invalid_credentials',
       ),
     );
+    for (final code in ['email_provider_disabled', 'signup_disabled']) {
+      final feedback = AuthErrorMessages.forError(
+        AuthException('private detail', code: code),
+      );
+      expect(
+        feedback,
+        contains(
+          code == 'signup_disabled'
+              ? 'Registration is closed'
+              : 'Email sign-in',
+        ),
+      );
+      expect(feedback, isNot(contains('connection')));
+      expect(feedback, isNot(contains('private detail')));
+    }
     expect(message, 'Email or password is incorrect.');
     expect(message, isNot(contains('secret-like')));
     expect(
