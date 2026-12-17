@@ -283,6 +283,7 @@ void main() {
 
     await tester.tap(find.text('Confirm location'));
     await tester.pumpAndSettle();
+    expect(find.byType(CreateSpotDetailsScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -303,6 +304,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm location'));
     await tester.pumpAndSettle();
+    expect(find.byType(CreateSpotDetailsScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

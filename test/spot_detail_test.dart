@@ -73,7 +73,12 @@ void main() {
     expect(await spotRepo.isSpotSaved(spot.id), isFalse);
 
     // Reject whitespace-only comment, accept valid comment
-    await tester.ensureVisible(find.byTooltip('Post comment'));
+    // Scroll the lazy detail list until the composer is built.
+    await tester.scrollUntilVisible(
+      find.byTooltip('Post comment'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.enterText(find.byType(TextField), '   ');
     await tester.tap(find.byTooltip('Post comment'));
     await tester.pumpAndSettle();
@@ -85,6 +90,8 @@ void main() {
     await tester.tap(find.byTooltip('Post comment'));
     await tester.pumpAndSettle();
     expect(find.text('Great coffee here!'), findsOneWidget);
+    final posted = await spotRepo.listComments(spot.id);
+    expect(posted.where((c) => c.text == 'Great coffee here!'), hasLength(1));
   });
 
   testWidgets('failed writes preserve the draft and counts until retry', (

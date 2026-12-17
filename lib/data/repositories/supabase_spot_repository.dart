@@ -12,8 +12,10 @@ class SupabaseSpotRepository implements SpotRepository {
 
   final SupabaseClient _client;
 
-  static const _spotSelection =
-      '*, author:profiles!spots_author_id_fkey(*), likes:spot_likes(count)';
+  // RLS exposes only this account's saves. Guests lack SELECT on saved_spots.
+  String get _spotSelection =>
+      '*, author:profiles!spots_author_id_fkey(*), likes:spot_likes(count)'
+      "${_client.auth.currentUser == null ? '' : ', saved_spots(spot_id)'}";
   static const _commentSelection =
       '*, author:profiles!comments_author_id_fkey(*)';
 
@@ -104,12 +106,52 @@ class SupabaseSpotRepository implements SpotRepository {
         _spotImageStoragePath(spot.photoReference) == null) {
       throw StateError('Invalid spot photo.');
     }
-    final row = await _client
-        .from('spots')
-        .insert({...spot.toMap(), 'author_id': _requireUserId()})
-        .select(_spotSelection)
+    final owner = _requireUserId();
+    try {
+      return Spot.fromMap(
+        await _insertOnce(
+          'spots',
+          spot.id,
+          owner,
+          spot.toMap(),
+          _spotSelection,
+        ),
+      );
+    } on PostgrestException catch (error) {
+      // Only a definite database rejection makes immediate photo removal safe.
+      if (error.code?.startsWith('23') == true || error.code == '42501') {
+        rethrow;
+      }
+      throw const PublishUnconfirmed();
+    } catch (_) {
+      throw const PublishUnconfirmed();
+    }
+  }
+
+  // The draft id stays fixed across retries. A lost response can therefore
+  // be recovered without creating a second spot or comment.
+  Future<Map<String, dynamic>> _insertOnce(
+    String table,
+    String key,
+    String owner,
+    Map<String, dynamic> data,
+    String selection,
+  ) async {
+    final inserted = await _client
+        .from(table)
+        .upsert(
+          {...data, 'author_id': owner, 'request_key': key},
+          onConflict: 'author_id,request_key',
+          ignoreDuplicates: true,
+        )
+        .select(selection);
+    if (inserted.isNotEmpty) return inserted.single;
+    return _client
+        .from(table)
+        .select(selection)
+        .eq('author_id', owner)
+        .eq('request_key', key)
         .single();
-    return Spot.fromMap(row);
   }
 
   @override
@@ -260,12 +302,15 @@ class SupabaseSpotRepository implements SpotRepository {
 
   @override
   Future<Comment> addComment(Comment comment) async {
-    final row = await _client
-        .from('comments')
-        .insert({...comment.toMap(), 'author_id': _requireUserId()})
-        .select(_commentSelection)
-        .single();
-    return Comment.fromMap(row);
+    return Comment.fromMap(
+      await _insertOnce(
+        'comments',
+        comment.id,
+        _requireUserId(),
+        comment.toMap(),
+        _commentSelection,
+      ),
+    );
   }
 
   @override

@@ -21,17 +21,7 @@ import 'package:outspot/models/profile.dart';
 import 'package:outspot/models/spot.dart';
 import 'package:provider/provider.dart';
 
-final _samplePngBytes = Uint8List.fromList(<int>[
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, //
-  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-  0x42, 0x60, 0x82,
-]);
+import 'fixtures/photo.dart';
 
 void main() {
   testWidgets(
@@ -90,7 +80,7 @@ void main() {
             pickImage: (_) async => returnNull
                 ? null
                 : XFile.fromData(
-                    _samplePngBytes,
+                    samplePngBytes,
                     name: 'spot.png',
                     mimeType: 'image/png',
                   ),
@@ -156,7 +146,7 @@ void main() {
               args: CreateSpotReviewArgs(
                 placeName: 'Missing Coords',
                 caption: 'Test caption',
-                photoBytes: _samplePngBytes,
+                photoBytes: samplePngBytes,
                 photoFileName: 'spot.png',
               ),
             ),
@@ -191,7 +181,7 @@ void main() {
                 placeName: 'Nile View',
                 caption: 'Great spot',
                 coordinates: const LatLng(30.0444, 31.2357),
-                photoBytes: _samplePngBytes,
+                photoBytes: samplePngBytes,
                 photoFileName: 'spot.png',
               ),
             ),
@@ -214,12 +204,19 @@ void main() {
 
       // 3. Double-tap while in flight only publishes once
       repo.failCreate = false;
+      repo.upload = Completer<String>();
       repo.createCompleter = Completer<Spot>();
       await tester.tap(find.byType(AppSubmitButton));
       await tester.pump();
       await tester.tap(find.byType(AppSubmitButton));
       await tester.pump();
       expect(repo.uploadCount, 2);
+      expect(find.text('Uploading photo…'), findsOneWidget);
+      expect(find.text('Spot published!'), findsNothing);
+      repo.upload!.complete('fixture.jpg');
+      await tester.pump();
+      expect(find.text('Publishing spot…'), findsOneWidget);
+      expect(find.text('Spot published!'), findsNothing);
       repo.createCompleter!.complete(
         Spot(
           id: 'created-1',
@@ -256,7 +253,7 @@ void main() {
               placeName: 'Nile View',
               caption: 'Great spot',
               coordinates: const LatLng(30.0444, 31.2357),
-              photoBytes: _samplePngBytes,
+              photoBytes: samplePngBytes,
               photoFileName: 'spot.png',
             ),
           ),
@@ -288,7 +285,7 @@ void main() {
           onGenerateRoute: AppRouter.onGenerateRoute,
           home: CreateSpotDetailsScreen(
             pickImage: (_) async => XFile.fromData(
-              _samplePngBytes,
+              samplePngBytes,
               name: 'spot.png',
               mimeType: 'image/png',
             ),
@@ -359,7 +356,7 @@ void main() {
               placeName: 'Nile View',
               caption: 'Great spot',
               coordinates: const LatLng(30.0444, 31.2357),
-              photoBytes: _samplePngBytes,
+              photoBytes: samplePngBytes,
               photoFileName: 'spot.png',
               tags: const ['good_for_studying', 'quiet'],
               budget: 'under_100_egp',
@@ -373,21 +370,39 @@ void main() {
     expect(find.text('#Good for studying'), findsOneWidget);
     expect(find.text('Budget: Under 100 EGP'), findsOneWidget);
 
+    repo.loseResponse = true;
+    await tester.ensureVisible(find.text('Publish spot'));
+    await tester.tap(find.text('Publish spot'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Could not confirm publication'),
+      findsOneWidget,
+    );
+    expect(find.text('Spot published!'), findsNothing);
+    expect(repo.deletePhotoCount, 0);
+    final draft = repo.lastCreated!;
+    repo.loseResponse = false;
     await tester.ensureVisible(find.text('Publish spot'));
     await tester.tap(find.text('Publish spot'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Spot published!'), findsOneWidget);
     final created = repo.lastCreated!;
+    expect(repo.uploadCount, 1);
+    expect(created.id, draft.id);
+    expect(created.photoReference, draft.photoReference);
     expect(created.tags, ['good_for_studying', 'quiet']);
     expect(created.budgetLabel, 'under_100_egp');
   });
 }
 
 class _TrackingSpotRepository extends MockSpotRepository {
+  Completer<String>? upload;
   int uploadCount = 0;
   int deletePhotoCount = 0;
   int createCount = 0;
   bool failCreate = false;
+  bool loseResponse = false;
   Completer<Spot>? createCompleter;
   Spot? lastCreated;
 
@@ -397,6 +412,7 @@ class _TrackingSpotRepository extends MockSpotRepository {
     required String fileName,
   }) async {
     uploadCount++;
+    if (upload != null) return upload!.future;
     return super.uploadSpotPhoto(bytes: bytes, fileName: fileName);
   }
 
@@ -409,6 +425,7 @@ class _TrackingSpotRepository extends MockSpotRepository {
   Future<Spot> createSpot(Spot spot) async {
     createCount++;
     lastCreated = spot;
+    if (loseResponse) throw const PublishUnconfirmed();
     if (failCreate) throw StateError('db error');
     if (createCompleter != null) return createCompleter!.future;
     return super.createSpot(spot);

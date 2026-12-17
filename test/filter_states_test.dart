@@ -35,6 +35,24 @@ Future<SpotProvider> _pump(
 const _refreshError = 'Could not update spots. Check your connection.';
 
 void main() {
+  testWidgets('bookmark follows persisted saves and unsaves on feed cards', (
+    tester,
+  ) async {
+    final repo = MockSpotRepository(savedSpotIds: {'spot-1'});
+    final provider = await _pump(tester, const FeedScreen(), repository: repo);
+    final card = find.widgetWithText(SpotCard, 'Sample Cafe');
+    Finder icon(IconData icon) =>
+        find.descendant(of: card, matching: find.byIcon(icon));
+    expect(icon(Icons.bookmark_rounded), findsOneWidget);
+    await provider.unsaveSpot('spot-1');
+    await tester.pump();
+    expect(icon(Icons.bookmark_border_rounded), findsOneWidget);
+    await provider.saveSpot('spot-1');
+    await provider.loadSpots();
+    await tester.pumpAndSettle();
+    expect(icon(Icons.bookmark_rounded), findsOneWidget);
+  });
+
   testWidgets('feed shows a no-match view, active chips, and recovers', (
     tester,
   ) async {
@@ -191,8 +209,22 @@ void main() {
     expect(find.byType(SpotCard), findsWidgets);
     expect(find.text(_refreshError), findsOneWidget);
 
+    final retry = find.text('Retry');
+    final foreground = DefaultTextStyle.of(tester.element(retry)).style.color!;
+    final background = Theme.of(
+      tester.element(retry),
+    ).colorScheme.errorContainer;
+    final luminance = [
+      foreground.computeLuminance(),
+      background.computeLuminance(),
+    ]..sort();
+    expect(
+      (luminance.last + 0.05) / (luminance.first + 0.05),
+      greaterThanOrEqualTo(4.5),
+    );
+
     repository.offline = false;
-    await tester.tap(find.text('Retry'));
+    await tester.tap(retry);
     await tester.pumpAndSettle();
     expect(find.text(_refreshError), findsNothing);
     expect(find.byType(SpotCard), findsWidgets);

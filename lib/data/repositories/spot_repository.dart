@@ -51,3 +51,8 @@ abstract class SpotRepository {
 
   Future<void> deleteComment(String id);
 }
+
+/// A response was lost and the row may already refer to the uploaded file.
+class PublishUnconfirmed implements Exception {
+  const PublishUnconfirmed();
+}

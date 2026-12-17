@@ -40,6 +40,8 @@ class _SpotDetailViewState extends State<SpotDetailView> {
   bool _isTogglingLike = false;
   bool _isTogglingSave = false;
   bool _isSubmittingComment = false;
+  Comment? _pendingComment;
+  final _deletingComments = <String>{};
   bool _isMutatingSpot = false;
 
   SpotRepository? get _repository => _maybeRead<SpotRepository>(context);
@@ -66,6 +68,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
   void didUpdateWidget(covariant SpotDetailView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.spot.id != oldWidget.spot.id) {
+      _pendingComment = null;
       _spot = widget.spot;
       if (_repository == null) {
         _comments = sampleComments
@@ -222,19 +225,24 @@ class _SpotDetailViewState extends State<SpotDetailView> {
 
     setState(() => _isSubmittingComment = true);
     try {
-      final created = await repo.addComment(
-        Comment(
+      if (_pendingComment?.text != trimmed ||
+          _pendingComment?.author.id != author.id) {
+        _pendingComment = Comment(
           id: 'comment-${DateTime.now().microsecondsSinceEpoch}',
           spotId: _spot.id,
           author: author,
           text: trimmed,
           createdAt: DateTime.now().toUtc(),
-        ),
-      );
+        );
+      }
+      final created = await repo.addComment(_pendingComment!);
+      _pendingComment = null;
       if (!mounted) return;
       _commentController.clear();
       setState(() {
-        _comments = [..._comments, created];
+        if (!_comments.any((c) => c.id == created.id)) {
+          _comments = [..._comments, created];
+        }
         _commentsError = null;
       });
     } catch (_) {
@@ -246,7 +254,8 @@ class _SpotDetailViewState extends State<SpotDetailView> {
 
   Future<void> _deleteComment(Comment comment) async {
     final repo = _repository;
-    if (repo == null) return;
+    if (repo == null || _deletingComments.contains(comment.id)) return;
+    setState(() => _deletingComments.add(comment.id));
     try {
       await repo.deleteComment(comment.id);
       if (!mounted) return;
@@ -256,7 +265,9 @@ class _SpotDetailViewState extends State<SpotDetailView> {
             .toList(growable: false);
       });
     } catch (_) {
-      if (mounted) _showNotice('Could not delete comment.');
+      if (mounted) _showNotice('Could not delete comment. Try again.');
+    } finally {
+      if (mounted) setState(() => _deletingComments.remove(comment.id));
     }
   }
 
@@ -550,23 +561,25 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _spot.author.displayName ?? 'Unknown',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.midnightInk,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _spot.author.displayName ?? 'Unknown',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.midnightInk,
+                      ),
                     ),
-                  ),
-                  Text(
-                    '@${_spot.author.username}',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: AppColors.slateGray,
+                    Text(
+                      '@${_spot.author.username}',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.slateGray,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -605,27 +618,31 @@ class _SpotDetailViewState extends State<SpotDetailView> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.softBorder),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+      child: Wrap(
+        alignment: WrapAlignment.spaceAround,
         children: [
           _SocialActionButton(
+            busy: _isTogglingLike,
             icon: _isLiked
                 ? Icons.favorite_rounded
                 : Icons.favorite_border_rounded,
+            semanticLabel: _isLiked ? 'Unlike spot' : 'Like spot',
             label: '${_spot.likeCount ?? 0}',
-            color: _isLiked ? AppColors.electricPurple : AppColors.midnightInk,
+            color: _isLiked ? AppColors.deepViolet : AppColors.midnightInk,
             onTap: _isTogglingLike ? null : _toggleLike,
           ),
           _SocialActionButton(
+            busy: _isTogglingSave,
             icon: _isSaved
                 ? Icons.bookmark_rounded
                 : Icons.bookmark_border_rounded,
             label: _isSaved ? 'Saved' : 'Save',
-            color: _isSaved ? AppColors.electricPurple : AppColors.midnightInk,
+            color: _isSaved ? AppColors.deepViolet : AppColors.midnightInk,
             onTap: _isTogglingSave ? null : _toggleSave,
           ),
           _SocialActionButton(
             icon: Icons.chat_bubble_outline_rounded,
+            semanticLabel: 'Comments',
             label: '${_comments.length}',
             onTap: null,
           ),
@@ -740,21 +757,19 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              spacing: AppSpacing.xs,
                               children: [
-                                Flexible(
-                                  child: Text(
-                                    _commentAuthorName(comment.author),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 12,
-                                      color: AppColors.midnightInk,
-                                    ),
+                                Text(
+                                  _commentAuthorName(comment.author),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                    color: AppColors.midnightInk,
                                   ),
                                 ),
-                                const SizedBox(width: AppSpacing.xs),
                                 Text(
                                   _formatCommentTime(comment.createdAt),
                                   style: const TextStyle(
@@ -781,7 +796,9 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                         IconButton(
                           tooltip: 'Delete comment',
                           icon: const Icon(Icons.delete_outline, size: 18),
-                          onPressed: () => _deleteComment(comment),
+                          onPressed: _deletingComments.contains(comment.id)
+                              ? null
+                              : () => _deleteComment(comment),
                         ),
                     ],
                   ),
@@ -795,6 +812,8 @@ class _SpotDetailViewState extends State<SpotDetailView> {
               child: TextField(
                 controller: _commentController,
                 enabled: hasRepo && !_isSubmittingComment,
+                minLines: 1,
+                maxLines: 4,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _submitComment(),
                 decoration: InputDecoration(
@@ -824,7 +843,15 @@ class _SpotDetailViewState extends State<SpotDetailView> {
               IconButton.filled(
                 tooltip: 'Post comment',
                 onPressed: _isSubmittingComment ? null : _submitComment,
-                icon: const Icon(Icons.send_rounded),
+                icon: _isSubmittingComment
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: 'Posting comment',
+                        ),
+                      )
+                    : const Icon(Icons.send_rounded),
               ),
             ],
           ],
@@ -838,12 +865,16 @@ class _SocialActionButton extends StatelessWidget {
   const _SocialActionButton({
     required this.icon,
     required this.label,
+    this.semanticLabel,
+    this.busy = false,
     required this.onTap,
     this.color = AppColors.midnightInk,
   });
 
   final IconData icon;
   final String label;
+  final String? semanticLabel;
+  final bool busy;
   final VoidCallback? onTap;
   final Color color;
 
@@ -853,20 +884,38 @@ class _SocialActionButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: color,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (busy)
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    semanticsLabel: 'Saving',
+                  ),
+                )
+              else
+                Icon(
+                  icon,
+                  semanticLabel: semanticLabel,
+                  size: 18,
+                  color: color,
+                ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

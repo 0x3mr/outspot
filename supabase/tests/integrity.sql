@@ -14,6 +14,15 @@ begin
     values(auth.uid(),repeat('x',280),90,-180,'{quiet}','free',
     'https://example.supabase.co/storage/v1/object/public/spot-images/'||auth.uid()||'/1.jpg')
     returning id into s;
+  for attempt in 1..2 loop
+    insert into public.spots(author_id,caption,request_key) values(auth.uid(),'Retry','spot-draft')
+      on conflict (author_id,request_key) do nothing;
+    insert into public.comments(author_id,spot_id,text,request_key) values(auth.uid(),s,'Hello','comment-draft')
+      on conflict (author_id,request_key) do nothing;
+  end loop;
+  if (select count(*) from public.spots where request_key='spot-draft') <> 1
+    or (select count(*) from public.comments where request_key='comment-draft') <> 1
+  then raise exception 'Unexpected retry count'; end if;
   foreach invalid in array array[
     'caption = ''''', 'caption = chr(9)', 'caption = repeat(''x'',281)',
     'latitude = null','longitude = null','latitude = 91','longitude = -181',

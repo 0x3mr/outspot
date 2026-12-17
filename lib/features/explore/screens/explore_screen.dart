@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/recoverable_tiles.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/fixtures/sample_data.dart';
 import '../../../data/repositories/spot_provider.dart';
@@ -101,10 +102,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     bool isLoading,
     String? error,
   ) {
-    return error != null && mappableSpots.isEmpty
+    return error != null
         ? _MapStatusChip(
             icon: Icons.error_outline_rounded,
-            label: 'Could not load map spots',
+            label: mappableSpots.isEmpty
+                ? 'Could not load map spots'
+                : 'Could not refresh map spots',
             actionLabel: 'Retry',
             onAction: provider?.loadSpots,
           )
@@ -162,11 +165,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
           children: [
             // ── Tile layer (OpenStreetMap) ──
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.outspot.app',
-              maxZoom: 19,
-            ),
+            RecoverableTiles(refresh: provider?.successfulLoads ?? 0),
 
             // ── Markers ──
             MarkerLayer(markers: _buildMarkers(mappableSpots, selectedSpot)),
@@ -240,13 +239,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
         width: 48,
         height: 48,
         point: LatLng(spot.latitude!, spot.longitude!),
-        child: GestureDetector(
-          onTap: () => _selectSpot(spot),
-          child: AnimatedScale(
-            scale: isSelected ? 1.25 : 1.0,
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOutBack,
-            child: _SpotPin(isSelected: isSelected),
+        child: Semantics(
+          button: true,
+          label: spot.placeName ?? spot.caption,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _selectSpot(spot),
+            child: AnimatedScale(
+              scale: isSelected ? 1.25 : 1.0,
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutBack,
+              child: _SpotPin(isSelected: isSelected),
+            ),
           ),
         ),
       );
@@ -405,12 +409,14 @@ class _MapStatusChip extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: AppColors.electricPurple),
           const SizedBox(width: AppSpacing.xs),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.midnightInk,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.midnightInk,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           if (actionLabel != null && onAction != null) ...[
@@ -419,8 +425,7 @@ class _MapStatusChip extends StatelessWidget {
               onPressed: onAction,
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                minimumSize: const Size(0, 28),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                minimumSize: const Size(48, 48),
               ),
               child: Text(actionLabel!),
             ),
@@ -480,22 +485,10 @@ class _BottomPreviewCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: onClose,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.lavenderMist,
-                        border: Border.all(color: AppColors.softBorder),
-                      ),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        size: 16,
-                        color: AppColors.slateGray,
-                      ),
-                    ),
+                  IconButton(
+                    tooltip: 'Close spot preview',
+                    onPressed: onClose,
+                    icon: const Icon(Icons.close_rounded),
                   ),
                 ],
               ),

@@ -26,18 +26,23 @@ class MockSpotRepository implements SpotRepository {
           (before == null || spot.createdAt.isBefore(before)) &&
           filter.matches(spot),
     );
-    return List.unmodifiable(filtered.take(limit));
+    return List.unmodifiable(filtered.take(limit).map(_withSaved));
   }
 
   @override
   Future<List<Spot>> listSpotsByAuthor(String authorId) async =>
       List.unmodifiable(
-        _newestFirst(_spots).where((spot) => spot.author.id == authorId),
+        _newestFirst(
+          _spots,
+        ).where((spot) => spot.author.id == authorId).map(_withSaved),
       );
 
   @override
-  Future<List<Spot>> listSavedSpots() async =>
-      _newestFirst(_spots.where((spot) => _savedSpotIds.contains(spot.id)));
+  Future<List<Spot>> listSavedSpots() async => _newestFirst(
+    _spots.where((spot) => _savedSpotIds.contains(spot.id)).map(_withSaved),
+  );
+
+  Spot _withSaved(Spot spot) => spot.withSaved(_savedSpotIds.contains(spot.id));
 
   List<Spot> _newestFirst(Iterable<Spot> spots) => List.unmodifiable(
     List<Spot>.of(spots)..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
@@ -46,7 +51,7 @@ class MockSpotRepository implements SpotRepository {
   @override
   Future<Spot?> getSpot(String id) async {
     for (final spot in _spots) {
-      if (spot.id == id) return spot;
+      if (spot.id == id) return _withSaved(spot);
     }
     return null;
   }
@@ -76,7 +81,7 @@ class MockSpotRepository implements SpotRepository {
     final index = _spots.indexWhere((item) => item.id == spot.id);
     if (index == -1) throw StateError('Spot not found: ${spot.id}');
     _spots[index] = spot;
-    return spot;
+    return _withSaved(spot);
   }
 
   @override

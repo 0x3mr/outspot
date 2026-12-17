@@ -21,6 +21,7 @@ void main() {
 
     expect(find.text('Sample Cafe'), findsOneWidget);
     expect(find.text('Sample Garden'), findsNothing);
+    expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);
   });
 
   testWidgets('several saved spots render newest first', (tester) async {

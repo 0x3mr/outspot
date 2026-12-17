@@ -55,103 +55,106 @@ class _RegisterScreenState extends State<RegisterScreen> {
           child: Form(
             key: _formKey,
             child: AutofillGroup(
-              child: ListView(
-                children: [
-                  Text(
-                    _isRegistering ? 'Join Outspot' : 'Welcome back',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  if (_isRegistering) ...[
-                    AppTextField(
-                      label: 'Name',
-                      controller: _nameController,
-                      textInputAction: TextInputAction.next,
-                      autofillHints: [AutofillHints.name],
-                      validator: AuthValidators.name,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      _isRegistering ? 'Join Outspot' : 'Welcome back',
+                      style: Theme.of(context).textTheme.headlineSmall,
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      label: 'Username',
-                      controller: _usernameController,
-                      hintText: 'Shown on your public profile',
-                      textInputAction: TextInputAction.next,
-                      autofillHints: [AutofillHints.newUsername],
-                      validator: AuthValidators.username,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
-                  AppTextField(
-                    label: 'Email',
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: [AutofillHints.email],
-                    validator: AuthValidators.email,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppTextField(
-                    label: 'Password',
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    textInputAction: _isRegistering
-                        ? TextInputAction.next
-                        : TextInputAction.done,
-                    autofillHints: [
-                      _isRegistering
-                          ? AutofillHints.newPassword
-                          : AutofillHints.password,
+                    const SizedBox(height: AppSpacing.lg),
+                    if (_isRegistering) ...[
+                      AppTextField(
+                        label: 'Name',
+                        controller: _nameController,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: [AutofillHints.name],
+                        validator: AuthValidators.name,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      AppTextField(
+                        label: 'Username',
+                        controller: _usernameController,
+                        hintText: 'Shown on your public profile',
+                        textInputAction: TextInputAction.next,
+                        autofillHints: [AutofillHints.newUsername],
+                        validator: AuthValidators.username,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
                     ],
-                    validator: _isRegistering
-                        ? AuthValidators.newPassword
-                        : AuthValidators.signInPassword,
-                    // Keeps the keyboard's Next action moving to the next
-                    // field instead of focusing the toggle.
-                    suffixIcon: ExcludeFocusTraversal(
-                      child: IconButton(
-                        tooltip: _obscurePassword
-                            ? 'Show password'
-                            : 'Hide password',
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
-                        onPressed: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
+                    AppTextField(
+                      label: 'Email',
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: [AutofillHints.email],
+                      validator: AuthValidators.email,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      label: 'Password',
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      textInputAction: _isRegistering
+                          ? TextInputAction.next
+                          : TextInputAction.done,
+                      autofillHints: [
+                        _isRegistering
+                            ? AutofillHints.newPassword
+                            : AutofillHints.password,
+                      ],
+                      validator: _isRegistering
+                          ? AuthValidators.newPassword
+                          : AuthValidators.signInPassword,
+                      // Keeps the keyboard's Next action moving to the next
+                      // field instead of focusing the toggle.
+                      suffixIcon: ExcludeFocusTraversal(
+                        child: IconButton(
+                          tooltip: _obscurePassword
+                              ? 'Show password'
+                              : 'Hide password',
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  if (_isRegistering) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      label: 'Confirm password',
-                      controller: _confirmPasswordController,
-                      obscureText: _obscurePassword,
-                      textInputAction: TextInputAction.done,
-                      validator: (value) => AuthValidators.confirmPassword(
-                        value,
-                        _passwordController.text,
+                    if (_isRegistering) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      AppTextField(
+                        label: 'Confirm password',
+                        controller: _confirmPasswordController,
+                        obscureText: _obscurePassword,
+                        textInputAction: TextInputAction.done,
+                        validator: (value) => AuthValidators.confirmPassword(
+                          value,
+                          _passwordController.text,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.lg),
+                    AppSubmitButton(
+                      label: _isRegistering ? 'Create account' : 'Sign in',
+                      isSubmitting: _isSubmitting,
+                      onPressed: _submit,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    TextButton(
+                      onPressed: _isSubmitting ? null : _toggleMode,
+                      child: Text(
+                        _isRegistering
+                            ? 'Already have an account? Sign in'
+                            : 'New to Outspot? Create an account',
                       ),
                     ),
                   ],
-                  const SizedBox(height: AppSpacing.lg),
-                  AppSubmitButton(
-                    label: _isRegistering ? 'Create account' : 'Sign in',
-                    isSubmitting: _isSubmitting,
-                    onPressed: _submit,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  TextButton(
-                    onPressed: _isSubmitting ? null : _toggleMode,
-                    child: Text(
-                      _isRegistering
-                          ? 'Already have an account? Sign in'
-                          : 'New to Outspot? Create an account',
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -168,7 +171,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   });
 
   Future<void> _submit() async {
-    if (_isSubmitting || !_formKey.currentState!.validate()) return;
+    if (_isSubmitting || !validateAndReveal(_formKey.currentState!)) return;
     setState(() => _isSubmitting = true);
     try {
       final auth = context.read<AuthProvider>();

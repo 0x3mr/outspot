@@ -91,10 +91,12 @@ class ProfileView extends StatelessWidget {
                       color: AppColors.slateGray,
                     ),
                     const SizedBox(width: AppSpacing.xxs),
-                    Text(
-                      'Joined ${formatJoinDate(joinedAt)}',
-                      style: textTheme.labelMedium?.copyWith(
-                        color: AppColors.slateGray,
+                    Flexible(
+                      child: Text(
+                        'Joined ${formatJoinDate(joinedAt)}',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: AppColors.slateGray,
+                        ),
                       ),
                     ),
                   ],

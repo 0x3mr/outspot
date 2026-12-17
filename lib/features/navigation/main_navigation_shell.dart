@@ -142,7 +142,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     ),
   );
 
-  void _selectTab(int index) => setState(() => _selectedIndex = index);
+  void _selectTab(int index) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _selectedIndex = index);
+  }
 }
 
 class _NavItem extends StatelessWidget {
@@ -162,7 +165,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = AppColors.electricPurple;
+    final activeColor = AppColors.deepViolet;
     final inactiveColor = AppColors.slateGray;
     final color = selected ? activeColor : inactiveColor;
 
