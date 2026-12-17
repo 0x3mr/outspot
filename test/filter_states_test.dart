@@ -95,6 +95,66 @@ void main() {
     expect(find.text('Townhouse Bookshop'), findsWidgets);
   });
 
+  testWidgets(
+    'published spot stays consistent across feed, map and saved list until deletion',
+    (tester) async {
+      final repo = MockSpotRepository(savedSpotIds: const {});
+      final provider = await _pump(
+        tester,
+        const Column(
+          children: [
+            Expanded(child: FeedScreen()),
+            Expanded(child: ExploreScreen()),
+          ],
+        ),
+        repository: repo,
+      );
+      final spot = Spot(
+        id: 'garden',
+        author: sampleProfile,
+        caption: 'Jasmine courtyard',
+        placeName: 'New Garden',
+        createdAt: DateTime.utc(2026, 12, 17),
+        latitude: 30.05,
+        longitude: 31.24,
+        tags: const ['quiet', 'outdoor'],
+        budgetLabel: 'free',
+      );
+      await provider.createSpot(spot);
+      await provider.saveSpot(spot.id);
+      await tester.pumpAndSettle();
+      expect(provider.spots.first.id, spot.id);
+      expect(find.text('New Garden'), findsWidgets);
+      expect((await repo.listSavedSpots()).single.id, spot.id);
+
+      await provider.applyFilter(
+        const SpotFilter(tags: {'quiet'}, budget: 'free', query: 'jasmine'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SpotCard), findsOneWidget);
+      expect(find.text('Jasmine courtyard'), findsWidgets);
+      final pin = tester
+          .widget<MarkerLayer>(find.byType(MarkerLayer))
+          .markers
+          .single;
+      expect(pin.point.latitude, spot.latitude);
+      expect(pin.point.longitude, spot.longitude);
+
+      await provider.deleteSpot(spot.id);
+      await tester.pumpAndSettle();
+      expect(find.text('No matching spots'), findsOneWidget);
+      expect(find.text('No spots match'), findsOneWidget);
+      expect(await repo.listSavedSpots(), isEmpty);
+      await provider.clearFilter();
+      await tester.pumpAndSettle();
+      expect(find.text('New Garden'), findsNothing);
+      expect(
+        tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers,
+        hasLength(sampleSpots.length),
+      );
+    },
+  );
+
   testWidgets('map shows a no-match status that clears the filters', (
     tester,
   ) async {

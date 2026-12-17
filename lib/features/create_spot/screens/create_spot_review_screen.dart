@@ -13,6 +13,7 @@ import '../../../data/repositories/auth_provider.dart';
 import '../../../data/repositories/spot_provider.dart';
 import '../../../data/repositories/spot_repository.dart';
 import '../../../models/spot.dart';
+import '../../../models/spot_validation.dart';
 import '../../../models/spot_vocabulary.dart';
 
 class CreateSpotReviewArgs {
@@ -145,10 +146,15 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
     if (args.placeName.trim().isEmpty) {
       return 'Add a place name before publishing.';
     }
-    if (args.caption.trim().isEmpty) {
-      return 'Add a caption before publishing.';
+    final error = SpotValidation.caption(args.caption);
+    if (error != null) return error;
+    if (!SpotValidation.validOptions(args.tags, args.budget)) {
+      return 'Choose valid tags and a budget.';
     }
-    if (args.coordinates == null) {
+    if (!SpotValidation.validCoordinates(
+      args.coordinates?.latitude,
+      args.coordinates?.longitude,
+    )) {
       return 'Select a location on the map before publishing.';
     }
     if (args.photoBytes == null &&

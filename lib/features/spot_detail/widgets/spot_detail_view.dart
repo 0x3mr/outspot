@@ -16,6 +16,7 @@ import '../../../data/repositories/spot_repository.dart';
 import '../../../models/comment.dart';
 import '../../../models/profile.dart';
 import '../../../models/spot.dart';
+import '../../../models/spot_validation.dart';
 import '../../../models/spot_vocabulary.dart';
 
 class SpotDetailView extends StatefulWidget {
@@ -206,8 +207,9 @@ class _SpotDetailViewState extends State<SpotDetailView> {
     if (!_requireSignedIn()) return;
 
     final trimmed = _commentController.text.trim();
-    if (trimmed.isEmpty) {
-      _showNotice('Enter a comment before sending.');
+    final error = SpotValidation.comment(trimmed);
+    if (error != null) {
+      _showNotice(error);
       return;
     }
 
@@ -915,6 +917,7 @@ class _EditSpotDialog extends StatefulWidget {
 }
 
 class _EditSpotDialogState extends State<_EditSpotDialog> {
+  String? _captionError;
   late final TextEditingController _placeController = TextEditingController(
     text: widget.spot.placeName ?? '',
   );
@@ -954,7 +957,10 @@ class _EditSpotDialogState extends State<_EditSpotDialog> {
             TextField(
               controller: _captionController,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Caption'),
+              decoration: InputDecoration(
+                labelText: 'Caption',
+                errorText: _captionError,
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             StatefulBuilder(
@@ -1025,7 +1031,11 @@ class _EditSpotDialogState extends State<_EditSpotDialog> {
         FilledButton(
           onPressed: () {
             final caption = _captionController.text.trim();
-            if (caption.isEmpty) return;
+            final error = SpotValidation.caption(caption);
+            if (error != null) {
+              setState(() => _captionError = error);
+              return;
+            }
             final place = _placeController.text.trim();
             Navigator.pop(
               context,

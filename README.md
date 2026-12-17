@@ -127,6 +127,40 @@ The Supabase Free plan currently includes two active projects, 500 MB database s
 
 Email confirmation is controlled by the Supabase project's Auth settings. The app returns confirmation links to `com.example.outspot://login-callback`. Add that URL to the project's Auth redirect allow list; Android is configured to open it. The application ID and redirect scheme are still the starter project's `com.example.outspot` and should be changed together before release.
 
+### Release configuration check
+
+Compare the project ref and publishable key with the intended project's Connect panel. Run the following from the repository root, substituting that ref. The check rejects extra defines, preview mode, other URLs and non-publishable key formats before compilation. A key's prefix alone cannot confirm project membership. Verify sign-in and a test write on the intended project.
+
+```bash
+dart tool/check_release.dart <project-ref> && flutter build apk --release --dart-define-from-file=supabase_config.json
+git log --all --name-only --format= -i -G 'service.role|sb_secret_|eyJ[A-Za-z0-9_-]{15}|gh[pousr]_|github_pat_|PRIVATE KEY|(password|token|secret|api_key)\s*[:=]|postgres(ql)?://'
+git log --all --name-only --format= | sort -u | grep -Ei '(\.env|\.pem|\.jks|key.properties|supabase_config.*json|keystore)'
+```
+
+Review matches privately, including deleted files. If a privileged credential leaks, revoke or rotate it immediately in the issuing service, update server secrets, audit usage, remove it from builds and coordinate history cleanup with maintainers. Never put a replacement in the app. The current release variant uses debug signing for local course testing. Use a dedicated signing key before distribution.
+
+### Database access rules
+
+RLS and column grants apply together. Authenticated writes check the owner against `auth.uid()`. Clients cannot change ownership or creation times.
+
+| Table | Read | Insert | Update | Delete |
+| --- | --- | --- | --- | --- |
+| profiles | Public | Signup trigger or own missing profile | Own profile fields | No client delete |
+| spots | Public | Own | Own content | Own, cascading to likes, saves and comments |
+| spot_likes | Public | Own, once per spot | None | Own |
+| saved_spots | Owner only | Own, once per spot | None | Own |
+| comments | Public | Own | None | Own |
+
+Run `psql -X -v ON_ERROR_STOP=1 -f supabase/tests/access.sql` against an isolated migrated test database as postgres. The transaction creates two temporary identities, switches roles and rolls back.
+
+### Write integrity and storage
+
+Apply `202612170001_write_integrity.sql` after the vocabulary migration with `supabase db push`. Existing rows remain readable. Before validating the new constraints, review older rows with incomplete coordinates, long captions or nonstandard image URLs with their owners. Such rows may require correction before edits.
+
+Both buckets allow public downloads. Only the authenticated user's UUID folder permits metadata reads, uploads, replacements and removal. The database checks URL shape and owner path. It cannot establish that the host belongs to the configured project or that a file exists. The client checks the configured bucket URL before creating a spot or removing a photo. Storage cleanup after deletion or failed publication is best effort. Check for orphan files after interrupted requests.
+
+Run `bash supabase/tests/run_local.sh` with PostgreSQL tools on PATH to test both SQL suites in a temporary, socket-only cluster with simulated Auth and Storage tables. Use `integrity.sql` only in this fixture. It exercises metadata writes directly. On Supabase use the Storage API with two test accounts to confirm public download, owner replacement and removal, and rejection of writes to the other account's path in each bucket.
+
 ## Phase 2 Contract
 
 The `Profile`, `Spot`, `Comment`, route names, and `SpotRepository` contract are carried forward from Phase 1. Supabase access stays behind repositories and Provider state; auth and profile screens now call the auth provider for real account actions.
@@ -210,6 +244,35 @@ Run on a real Android build against the Supabase project (`--dart-define-from-fi
 | Filters with no match vs. no internet | **No matching spots** vs. **Something went wrong**: two different states. |
 | Expired session (sign out on another device or revoke) | The next action asks the user to sign in again; nothing is reported as saved. |
 | Empty feed (no spots) | **No spots yet** empty state; pull to refresh still works. |
+
+### Phase 3 regression record (#68)
+
+2026-12-17 · Codex · Outspot 1.0.0+1 · Flutter 3.47.7 on Linux · headless, no release APK. Formatting and analysis passed, 122 tests passed with `flutter test --no-pub --concurrency=1`, and both isolated PostgreSQL suites passed. No live Auth, Storage, GPS, tile delivery or device persistence was exercised.
+
+Use the numbered core journey and recovery cases above on the merged Android release candidate after #70, #71, #72 and #75. Record date, tester, device, version, commit and pass/fail per row. Run restart checks **before** deleting the spot, then verify deletion after another restart. Link any failure to reproduction steps.
+
+| README case | Headless coverage that passed | Android RC |
+| --- | --- | --- |
+| 1 | Registration validation, rejected sign-in and retry | Pending email confirmation and real session |
+| 2 | Feed loading, ordering, refresh and paging | Pending live paging |
+| 3 | Marker placement and detail routing | Pending tiles and marker tap |
+| 4 | Location timeout and pin validation | Pending GPS and manual pin confirmation |
+| 5 | Picker fixture, options, review and double-submit guard | Pending camera, gallery and upload |
+| 6 | Created spot and matching marker coordinates | Pending shared photo and data |
+| 7 | Combined filters, no match and reset | Pending backend results |
+| 8 | Like, save, comment and retry | Pending two accounts and persistence |
+| 9 | Profile editing and comment attribution | Pending live propagation |
+| 10 | Owner controls, edit, cancel, delete and SQL cascades | Pending live deletion and object cleanup |
+| 11 | In-memory state only | Pending force-stop and restart |
+| Deny location | Fallback UI | Pending OS permission recovery |
+| Cancel picker | Draft preserved | Pending native cancellation |
+| Repeat publish | Single submission | Pending live row count |
+| Offline screens | Feed, map, Saved and Profile error states | Pending network loss and recovery |
+| Offline publish | Cleanup callback and retry | Pending orphan check |
+| Offline interactions | Counts and draft retained, successful retry | Pending network interruption |
+| Filters offline | Error distinct from no match | Pending live queries |
+| Expired session | Protected screens tested | Pending token expiry and revocation |
+| Empty feed | Empty state and pull to refresh | Pending isolated empty project |
 
 ## Known Limitations
 
