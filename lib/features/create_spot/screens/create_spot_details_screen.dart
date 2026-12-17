@@ -9,6 +9,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_state_widgets.dart';
 import '../../../core/widgets/app_tag_chip.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../models/spot_validation.dart';
 import '../../../models/spot_vocabulary.dart';
 import 'create_spot_review_screen.dart';
 
@@ -30,7 +31,7 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
   final _placeNameController = TextEditingController();
   final _captionController = TextEditingController();
   final _selectedTags = <String>{};
-  static const int _maxCaptionLength = 280;
+  static const int _maxCaptionLength = SpotValidation.maxCaption;
 
   String? _selectedBudget;
   Uint8List? _selectedPhotoBytes;
@@ -103,7 +104,7 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final coordinates = ModalRoute.of(context)?.settings.arguments as LatLng?;
-    final captionLength = _captionController.text.length;
+    final captionLength = _captionController.text.trim().runes.length;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Add spot details')),
@@ -153,15 +154,7 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
               controller: _captionController,
               maxLines: 4,
               onChanged: (_) => setState(() {}),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Add a caption for your spot';
-                }
-                if (value.length > _maxCaptionLength) {
-                  return 'Caption exceeds $_maxCaptionLength characters';
-                }
-                return null;
-              },
+              validator: SpotValidation.caption,
             ),
             const SizedBox(height: AppSpacing.xs),
             Align(

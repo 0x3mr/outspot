@@ -100,9 +100,13 @@ class SupabaseSpotRepository implements SpotRepository {
 
   @override
   Future<Spot> createSpot(Spot spot) async {
+    if (spot.photoReference != null &&
+        _spotImageStoragePath(spot.photoReference) == null) {
+      throw StateError('Invalid spot photo.');
+    }
     final row = await _client
         .from('spots')
-        .insert(spot.toMap())
+        .insert({...spot.toMap(), 'author_id': _requireUserId()})
         .select(_spotSelection)
         .single();
     return Spot.fromMap(row);
@@ -258,7 +262,7 @@ class SupabaseSpotRepository implements SpotRepository {
   Future<Comment> addComment(Comment comment) async {
     final row = await _client
         .from('comments')
-        .insert(comment.toMap())
+        .insert({...comment.toMap(), 'author_id': _requireUserId()})
         .select(_commentSelection)
         .single();
     return Comment.fromMap(row);
@@ -289,12 +293,14 @@ class SupabaseSpotRepository implements SpotRepository {
   }
 
   String? _spotImageStoragePath(String? photoReference) {
-    if (photoReference == null || photoReference.isEmpty) return null;
-    const marker = '/storage/v1/object/public/spot-images/';
-    final index = photoReference.indexOf(marker);
-    if (index == -1) return null;
-    final path = photoReference.substring(index + marker.length);
-    return path.isEmpty ? null : Uri.decodeComponent(path);
+    final owner = _client.auth.currentUser?.id;
+    if (photoReference == null || owner == null) return null;
+    final file = photoReference.split('/').last;
+    if (!RegExp(r'^[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp)$').hasMatch(file))
+      return null;
+    final path = '$owner/$file';
+    final expected = _client.storage.from('spot-images').getPublicUrl(path);
+    return photoReference == expected ? path : null;
   }
 
   String _requireUserId() {

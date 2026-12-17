@@ -141,6 +141,14 @@ RLS and column grants apply together. Authenticated writes check the owner again
 
 Run `psql -X -v ON_ERROR_STOP=1 -f supabase/tests/access.sql` against an isolated migrated test database as postgres. The transaction creates two temporary identities, switches roles and rolls back.
 
+### Write integrity and storage
+
+Apply `202612170001_write_integrity.sql` after the vocabulary migration with `supabase db push`. Existing rows remain readable. Before validating the new constraints, review older rows with incomplete coordinates, long captions or nonstandard image URLs with their owners. Such rows may require correction before edits.
+
+Both buckets allow public downloads. Only the authenticated user's UUID folder permits metadata reads, uploads, replacements and removal. The database checks URL shape and owner path. It cannot establish that the host belongs to the configured project or that a file exists. The client checks the configured bucket URL before creating a spot or removing a photo. Storage cleanup after deletion or failed publication is best effort. Check for orphan files after interrupted requests.
+
+Run `supabase/tests/integrity.sql` in a disposable PostgreSQL policy fixture only. It exercises metadata writes directly. On Supabase use the Storage API with two test accounts to confirm public download, owner replacement and removal, and rejection of writes to the other account's path in each bucket.
+
 ## Phase 2 Contract
 
 The `Profile`, `Spot`, `Comment`, route names, and `SpotRepository` contract are carried forward from Phase 1. Supabase access stays behind repositories and Provider state; auth and profile screens now call the auth provider for real account actions.
