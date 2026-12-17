@@ -25,12 +25,17 @@ class _Tile extends ImageProvider<_Tile> {
   Future<_Tile> obtainKey(ImageConfiguration configuration) async => this;
 
   @override
-  ImageStream resolve(ImageConfiguration configuration) {
+  void resolveStreamForKey(
+    ImageConfiguration configuration,
+    ImageStream stream,
+    _Tile key,
+    ImageErrorListener handleError,
+  ) {
     attempts++;
     final image = fails
         ? Future<ImageInfo>.error(StateError('offline'))
         : Future.value(ImageInfo(image: _pixel()));
-    return ImageStream()..setCompleter(OneFrameImageStreamCompleter(image));
+    stream.setCompleter(OneFrameImageStreamCompleter(image));
   }
 
   ui.Image _pixel() {
