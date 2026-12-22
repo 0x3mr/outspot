@@ -8,6 +8,7 @@ import '../../../core/widgets/app_tag_chip.dart';
 import '../../../core/widgets/spot_card_shell.dart';
 import '../../../models/spot.dart';
 import '../../../models/spot_vocabulary.dart';
+import '../../profile/widgets/profile_avatar.dart';
 
 class SpotCard extends StatelessWidget {
   const SpotCard({super.key, required this.spot, this.onTap});
@@ -130,18 +131,7 @@ class SpotCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
-              CircleAvatar(
-                radius: 13,
-                backgroundColor: AppColors.softLavender,
-                child: Text(
-                  spot.author.username.characters.first.toUpperCase(),
-                  style: const TextStyle(
-                    color: AppColors.deepViolet,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
-                  ),
-                ),
-              ),
+              AuthorAvatar(author: spot.author, radius: 13),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(

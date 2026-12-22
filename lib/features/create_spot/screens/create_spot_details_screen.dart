@@ -1,11 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/navigation/app_routes.dart';
+import '../../../core/widgets/permission_settings.dart';
+import '../../../core/photos/photo_picker.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_state_widgets.dart';
 import '../../../core/widgets/app_tag_chip.dart';
@@ -13,15 +14,14 @@ import '../../../core/widgets/app_text_field.dart';
 import '../../../models/spot_validation.dart';
 import '../../../models/spot_vocabulary.dart';
 import 'create_spot_review_screen.dart';
-import 'permission_settings.dart';
 
 class CreateSpotDetailsScreen extends StatefulWidget {
   const CreateSpotDetailsScreen({super.key, this.pickImage});
 
-  final Future<XFile?> Function(ImageSource source)? pickImage;
+  final PickImage? pickImage;
 
   @visibleForTesting
-  static Future<XFile?> Function(ImageSource source)? debugPickImage;
+  static PickImage? debugPickImage;
 
   @override
   State<CreateSpotDetailsScreen> createState() =>
@@ -55,9 +55,6 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
     });
   }
 
-  static const int _maxPhotoBytes = 10 * 1024 * 1024;
-  final ImagePicker _imagePicker = ImagePicker();
-
   @override
   void dispose() {
     _placeNameController.dispose();
@@ -74,50 +71,20 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
       _feedback = null;
     });
     try {
-      final picker = widget.pickImage ?? CreateSpotDetailsScreen.debugPickImage;
-      final XFile? picked = picker != null
-          ? await picker(source)
-          : await _imagePicker.pickImage(
-              source: source,
-              maxWidth: 1920,
-              imageQuality: 85,
-            );
-      if (!mounted || picked == null) return;
-      final bytes = await picked.readAsBytes();
-      if (!mounted) return;
-      if (bytes.isEmpty) {
-        _photoError('Selected photo is empty. Try another.');
-        return;
-      }
-      if (bytes.length > _maxPhotoBytes) {
-        _photoError('Photo is too large (max 10 MB). Choose a smaller image.');
-        return;
-      }
+      final photo = await pickPhoto(
+        source,
+        maxWidth: 1920,
+        maxMegabytes: 10,
+        pickImage: widget.pickImage ?? CreateSpotDetailsScreen.debugPickImage,
+      );
+      if (!mounted || photo == null) return;
       setState(() {
-        _selectedPhotoBytes = bytes;
-        _selectedPhotoName = picked.name;
+        _selectedPhotoBytes = photo.bytes;
+        _selectedPhotoName = photo.name;
         _feedback = null;
       });
-    } on PlatformException catch (error) {
-      final denied = RegExp(
-        'denied|restricted|permission',
-        caseSensitive: false,
-      ).hasMatch(error.code);
-      final camera = source == ImageSource.camera;
-      _photoError(
-        denied
-            ? camera
-                  ? 'Camera access denied. Choose a gallery photo or allow access in Settings, then retry.'
-                  : 'Photo access denied. Try the camera or allow access in Settings, then retry.'
-            : camera
-            ? 'Camera unavailable. Choose from Gallery or try again.'
-            : 'Gallery unavailable. Try the camera or choose another photo.',
-        settings: denied,
-      );
-    } catch (_) {
-      _photoError(
-        'Could not read the photo. Try another image or switch sources.',
-      );
+    } on PhotoPickException catch (error) {
+      _photoError(error.message, settings: error.openSettings);
     } finally {
       if (mounted) setState(() => _isPickingPhoto = false);
     }

@@ -5,12 +5,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/comment.dart';
 import '../../models/spot.dart';
 import '../../models/spot_filter.dart';
+import 'image_storage.dart';
 import 'spot_repository.dart';
 
 class SupabaseSpotRepository implements SpotRepository {
   SupabaseSpotRepository(this._client);
 
   final SupabaseClient _client;
+  late final _photos = ImageStorage(
+    _client,
+    bucket: 'spot-images',
+    maxMegabytes: 10,
+  );
 
   // RLS exposes only this account's saves. Guests lack SELECT on saved_spots.
   String get _spotSelection =>
@@ -67,43 +73,15 @@ class SupabaseSpotRepository implements SpotRepository {
   Future<String> uploadSpotPhoto({
     required Uint8List bytes,
     required String fileName,
-  }) async {
-    const maxBytes = 10 * 1024 * 1024;
-    if (bytes.isEmpty) {
-      throw StateError('Selected photo is empty.');
-    }
-    if (bytes.length > maxBytes) {
-      throw StateError('Photo must be 10 MB or smaller.');
-    }
-    final userId = _requireUserId();
-    final ext = _normalizedImageExtension(fileName);
-    final contentType = switch (ext) {
-      'png' => 'image/png',
-      'webp' => 'image/webp',
-      _ => 'image/jpeg',
-    };
-    final path = '$userId/${DateTime.now().microsecondsSinceEpoch}.$ext';
-    await _client.storage
-        .from('spot-images')
-        .uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(contentType: contentType, upsert: false),
-        );
-    return _client.storage.from('spot-images').getPublicUrl(path);
-  }
+  }) => _photos.upload(bytes: bytes, fileName: fileName);
 
   @override
-  Future<void> deleteSpotPhoto(String photoUrl) async {
-    final storagePath = _spotImageStoragePath(photoUrl);
-    if (storagePath == null) return;
-    await _client.storage.from('spot-images').remove([storagePath]);
-  }
+  Future<void> deleteSpotPhoto(String photoUrl) => _photos.delete(photoUrl);
 
   @override
   Future<Spot> createSpot(Spot spot) async {
     if (spot.photoReference != null &&
-        _spotImageStoragePath(spot.photoReference) == null) {
+        _photos.ownPath(spot.photoReference) == null) {
       throw StateError('Invalid spot photo.');
     }
     final owner = _requireUserId();
@@ -187,15 +165,10 @@ class SupabaseSpotRepository implements SpotRepository {
     if (deleted.isEmpty) {
       throw StateError('Spot $id was not deleted.');
     }
-    final storagePath = _spotImageStoragePath(
-      existing?['photo_reference'] as String?,
-    );
-    if (storagePath != null) {
-      try {
-        await _client.storage.from('spot-images').remove([storagePath]);
-      } catch (_) {
-        // Best-effort cleanup; the spot row is already deleted.
-      }
+    try {
+      await _photos.delete(existing?['photo_reference'] as String?);
+    } catch (_) {
+      // Best-effort cleanup; the spot row is already deleted.
     }
   }
 
@@ -323,30 +296,6 @@ class SupabaseSpotRepository implements SpotRepository {
     if (deleted.isEmpty) {
       throw StateError('Comment $id was not deleted.');
     }
-  }
-
-  String _normalizedImageExtension(String fileName) {
-    final dot = fileName.lastIndexOf('.');
-    if (dot == -1 || dot == fileName.length - 1) return 'jpg';
-    final ext = fileName.substring(dot + 1).toLowerCase();
-    return switch (ext) {
-      'png' => 'png',
-      'webp' => 'webp',
-      'jpeg' || 'jpg' => 'jpg',
-      _ => 'jpg',
-    };
-  }
-
-  String? _spotImageStoragePath(String? photoReference) {
-    final owner = _client.auth.currentUser?.id;
-    if (photoReference == null || owner == null) return null;
-    final file = photoReference.split('/').last;
-    if (!RegExp(r'^[a-zA-Z0-9_-]+[.](jpg|jpeg|png|webp)$').hasMatch(file)) {
-      return null;
-    }
-    final path = '$owner/$file';
-    final expected = _client.storage.from('spot-images').getPublicUrl(path);
-    return photoReference == expected ? path : null;
   }
 
   String _requireUserId() {

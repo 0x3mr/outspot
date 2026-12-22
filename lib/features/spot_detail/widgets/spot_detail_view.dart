@@ -18,6 +18,7 @@ import '../../../models/profile.dart';
 import '../../../models/spot.dart';
 import '../../../models/spot_validation.dart';
 import '../../../models/spot_vocabulary.dart';
+import '../../profile/widgets/profile_avatar.dart';
 
 class SpotDetailView extends StatefulWidget {
   const SpotDetailView({super.key, required this.spot});
@@ -548,18 +549,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
           ],
           Row(
             children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: AppColors.softLavender,
-                child: Text(
-                  _spot.author.username.characters.first.toUpperCase(),
-                  style: const TextStyle(
-                    color: AppColors.deepViolet,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
+              AuthorAvatar(author: _spot.author, radius: 16),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Column(
@@ -739,19 +729,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CircleAvatar(
-                        radius: 14,
-                        backgroundColor: AppColors.softLavender,
-                        child: Text(
-                          comment.author.username.characters.first
-                              .toUpperCase(),
-                          style: const TextStyle(
-                            color: AppColors.deepViolet,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
+                      AuthorAvatar(author: comment.author, radius: 14),
                       const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: Column(

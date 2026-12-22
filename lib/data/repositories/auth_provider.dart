@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/photos/photo_picker.dart';
 import '../../models/profile.dart';
 import '../fixtures/sample_data.dart';
 import 'auth_repository.dart';
@@ -78,10 +79,54 @@ class AuthProvider extends ChangeNotifier {
     return profile;
   }
 
-  Future<Profile> updateProfile(Profile profile) async {
-    final updated = await _repository.updateProfile(profile);
+  /// Saves [profile]. A new [photo] is uploaded first and replaces its
+  /// `avatarUrl`; whichever photo ends up unused is removed from storage.
+  Future<Profile> updateProfile(Profile profile, {PickedPhoto? photo}) async {
+    final previousUrl = _profile?.avatarUrl;
+    String? uploadedUrl;
+    if (photo != null) {
+      uploadedUrl = await _repository.uploadAvatar(
+        bytes: photo.bytes,
+        fileName: photo.name,
+      );
+      profile = profile.withAvatar(uploadedUrl);
+    }
+    Profile updated;
+    try {
+      updated = await _repository.updateProfile(profile);
+    } catch (_) {
+      if (uploadedUrl == null) rethrow;
+      final saved = await _savedWithAvatar(uploadedUrl);
+      if (saved == null) {
+        await _discardAvatar(uploadedUrl);
+        rethrow;
+      }
+      updated = saved;
+    }
     _setProfile(updated);
+    if (previousUrl != null && previousUrl != updated.avatarUrl) {
+      await _discardAvatar(previousUrl);
+    }
     return updated;
+  }
+
+  /// A failed save may only have lost its response. Upload URLs are unique, so
+  /// finding [url] on the stored profile proves that the save went through.
+  Future<Profile?> _savedWithAvatar(String url) async {
+    try {
+      final stored = await _repository.currentProfile();
+      return stored?.avatarUrl == url ? stored : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _discardAvatar(String url) async {
+    try {
+      await _repository.deleteAvatar(url);
+    } catch (_) {
+      // Best-effort cleanup; the profile row no longer refers to this file.
+    }
   }
 
   Future<void> signOut() async {

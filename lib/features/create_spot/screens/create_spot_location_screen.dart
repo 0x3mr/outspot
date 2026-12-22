@@ -7,7 +7,7 @@ import '../../../core/navigation/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/recoverable_tiles.dart';
 import '../../../models/spot_validation.dart';
-import 'permission_settings.dart';
+import '../../../core/widgets/permission_settings.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_page_padding.dart';
 

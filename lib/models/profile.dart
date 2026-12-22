@@ -15,6 +15,15 @@ class Profile {
   final String? bio;
   final DateTime? joinedAt;
 
+  Profile withAvatar(String? url) => Profile(
+    id: id,
+    username: username,
+    displayName: displayName,
+    avatarUrl: url,
+    bio: bio,
+    joinedAt: joinedAt,
+  );
+
   factory Profile.fromMap(Map<String, dynamic> map) => Profile(
     id: map['id'] as String,
     username: map['username'] as String,
