@@ -156,14 +156,11 @@ class _CreateSpotDetailsScreenState extends State<CreateSpotDetailsScreen> {
               ],
               const SizedBox(height: AppSpacing.lg),
               AppTextField(
-                label: 'Place name',
+                label: 'Place name (optional)',
                 hintText: 'e.g. Sunrise Cafe or Rooftop Viewpoint',
                 controller: _placeNameController,
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() {}),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Add a name for your spot'
-                    : null,
               ),
               const SizedBox(height: AppSpacing.md),
               AppTextField(

@@ -6,12 +6,12 @@ Run on a real Android build against the Supabase project (`--dart-define-from-fi
 
 1. Register A; confirm the email if the project requires it, then sign in. Invalid credentials show a message and no crash.
 2. Feed loads newest first; pull to refresh works; **Load more spots** appears only when there are more.
-3. Explore shows a marker for every spot with coordinates; tapping a marker opens its preview, then its detail.
+3. Explore shows a marker for every spot with coordinates, including spots beyond the feed's first 20; tapping a marker opens its preview, then its detail.
 4. As A, tap **+**: center on the current location (allow the permission), move the pin, and confirm.
-5. Take a photo with the camera, then replace it from the gallery; pick two tags and a budget; preview; publish once.
+5. Take a photo with the camera, then replace it from the gallery; pick two tags and a budget; preview; publish once. Leaving the place name empty is allowed.
 6. The new spot appears at the top of Feed and as a marker at the chosen point, with its photo, tags, and budget.
-7. Filters: pick a tag, then a tag plus a budget, then search a word from the caption; Feed and Explore show the same results. Clear all restores everything; a term with no match shows **No matching spots**.
-8. Sign out, register B. B sees A's spot, likes it, saves it, and comments; the like count, Saved list, and comment persist after leaving and reopening the spot.
+7. Filters: pick a tag, then a tag plus a budget, then search a word from the caption; Feed and Explore show the same results. Clear all restores everything. Set a tag and a budget, force-stop and relaunch: both are still applied. A term with no match shows **No matching spots**.
+8. Sign out, register B. B sees A's spot, likes it, saves it, and comments; the like count, Saved list, and comment persist after leaving and reopening the spot. The spot is listed under **Profile → Liked spots** until B unlikes it. **Share** opens the system sheet with the place, caption and map link.
 9. B edits the profile (display name, bio, photo from camera or gallery); the change shows on Profile, B's spot cards and B's comments. Remove photo brings back the initial.
 10. B cannot edit or delete A's spot. Back as A: edit the spot's caption, tags, and budget, then delete it; it disappears from Feed, Explore, and Saved.
 11. Force-stop and relaunch: the session, B's like/save/comment, and profile edits are still there.
@@ -30,6 +30,12 @@ Run on a real Android build against the Supabase project (`--dart-define-from-fi
 | Filters with no match vs. no internet | **No matching spots** vs. **Something went wrong**: two different states. |
 | Expired session (sign out on another device or revoke) | The next action asks the user to sign in again; nothing is reported as saved. |
 | Empty feed (no spots) | **No spots yet** empty state; pull to refresh still works. |
+
+## Live run on an earlier build (#58, #59)
+
+2026-12-05 · debug APK on an Android emulator · Supabase project `outspot-qa` · two accounts · `main@2a5f915`
+
+All core cases and all recovery cases passed after two fixes (#107, #108). **Load more spots** was not exercised because there were fewer than 20 spots. Results per case are in [#58](https://github.com/0x3mr/outspot/issues/58) and [#59](https://github.com/0x3mr/outspot/issues/59). The app has changed since, so the release candidate still needs its own run.
 
 ## Phase 3 regression record (#68)
 
@@ -92,3 +98,13 @@ There were no app crashes or Flutter errors in the device log. "Preview" below m
 | Map tiles offline | Pass: unexpired tiles shown after a restart, **Retry map tiles** recovered the rest | None |
 | Server unreachable | Pass on the live build for sign-in and Feed | Explore, Saved, Profile, publish, interactions |
 | Other recovery cases | Not run | All |
+
+**Later additions**, checked the same day on a new preview APK, same emulator:
+
+| Addition | Result | Still open |
+| --- | --- | --- |
+| Last-used filter | Pass: tag and budget still applied after a force-stop | None |
+| Liked spots | Preview: liked spot listed in Profile with its new count | Live data, two accounts |
+| Every matching spot on Explore | Widget test with 51 spots; the sample data has only 6 | Live data beyond 20 spots |
+| Spot without a place name | Preview: published, shown in Feed and as **Unnamed place** on the map | Live publish |
+| Share | Pass: system sheet with place, caption and map link | Sending to a real app |

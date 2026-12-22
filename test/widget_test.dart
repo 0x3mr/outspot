@@ -125,7 +125,7 @@ void main() {
   });
 
   testWidgets(
-    'photo selection, required place name, and caption form validation',
+    'photo selection, optional place name, and caption form validation',
     (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1;
@@ -176,25 +176,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Replace'), findsOneWidget);
 
-      // Enter caption only, leaving place name empty
+      // Enter the required caption first
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Caption'),
         'An awesome sunset view spot.',
       );
       await tester.pumpAndSettle();
 
-      // Scroll down and tap preview without place name -> triggers required place name error
-      await tester.ensureVisible(find.text('Preview spot'));
-      await tester.tap(find.text('Preview spot'));
-      await tester.pumpAndSettle();
-      expect(find.text('Add a name for your spot'), findsOneWidget);
-
-      // Scroll back up to fill in required place name
+      // Scroll back up to fill in the optional place name
       await tester.ensureVisible(
-        find.widgetWithText(TextFormField, 'Place name'),
+        find.widgetWithText(TextFormField, 'Place name (optional)'),
       );
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Place name'),
+        find.widgetWithText(TextFormField, 'Place name (optional)'),
         'Cairo Sky Garden',
       );
       await tester.pumpAndSettle();

@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/navigation/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -552,11 +553,28 @@ class _SpotDetailViewState extends State<SpotDetailView> {
           _SocialActionButton(
             icon: Icons.share_outlined,
             label: 'Share',
-            onTap: () => _showNotice('Sharing available soon'),
+            onTap: _share,
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _share() async {
+    final latitude = _spot.latitude;
+    final longitude = _spot.longitude;
+    final text = [
+      ?_spot.placeName,
+      _spot.caption,
+      if (latitude != null && longitude != null)
+        'https://www.openstreetmap.org/?mlat=$latitude&mlon=$longitude'
+            '#map=17/$latitude/$longitude',
+    ].join('\n');
+    try {
+      await SharePlus.instance.share(ShareParams(text: text));
+    } catch (_) {
+      if (mounted) _showNotice('Could not open sharing. Try again.');
+    }
   }
 
   void _showNotice(String message) {
@@ -891,7 +909,9 @@ class _EditSpotDialogState extends State<_EditSpotDialog> {
           children: [
             TextField(
               controller: _placeController,
-              decoration: const InputDecoration(labelText: 'Place name'),
+              decoration: const InputDecoration(
+                labelText: 'Place name (optional)',
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             TextField(

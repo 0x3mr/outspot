@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outspot/data/fixtures/sample_data.dart';
 import 'package:outspot/data/repositories/auth_error_messages.dart';
@@ -32,6 +33,44 @@ void main() {
       ),
     );
   }
+
+  testWidgets('share opens the system sheet with the place and a map link', (
+    tester,
+  ) async {
+    const channel = MethodChannel('dev.fluttercommunity.plus/share');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    MethodCall? call;
+    messenger.setMockMethodCallHandler(channel, (request) async {
+      call = request;
+      return 'dev.fluttercommunity.plus/share/unavailable';
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(
+      wrapDetail(
+        spot: sampleSpots.first,
+        spotRepository: MockSpotRepository(),
+        authRepository: MockAuthRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Share'));
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    expect(call!.method, 'share');
+    final text = (call!.arguments as Map)['text'] as String;
+    expect(text, startsWith('Sample Cafe\n${sampleSpots.first.caption}\n'));
+    expect(text, contains('openstreetmap.org/?mlat=30.0444&mlon=31.2357#map='));
+
+    messenger.setMockMethodCallHandler(
+      channel,
+      (_) async => throw PlatformException(code: 'none'),
+    );
+    await tester.tap(find.text('Share'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Could not open sharing. Try again.'), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('like, save, and comment actions persist via repository', (
     tester,

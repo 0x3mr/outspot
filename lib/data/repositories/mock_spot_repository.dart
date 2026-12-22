@@ -42,6 +42,13 @@ class MockSpotRepository implements SpotRepository {
     _spots.where((spot) => _savedSpotIds.contains(spot.id)).map(_withSaved),
   );
 
+  @override
+  Future<List<Spot>> listLikedSpots() async => [
+    for (final id in _likedSpotIds.toList().reversed)
+      for (final spot in _spots)
+        if (spot.id == id) _withSaved(spot),
+  ];
+
   Spot _withSaved(Spot spot) => spot.withSaved(_savedSpotIds.contains(spot.id));
 
   List<Spot> _newestFirst(Iterable<Spot> spots) => List.unmodifiable(

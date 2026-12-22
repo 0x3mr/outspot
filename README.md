@@ -16,11 +16,11 @@ More screens are in the [final report](docs/final-report.md).
 ## Features
 
 - Email registration, sign-in, sign-out and session restore
-- Newest-first feed with paging, pull to refresh, search, and tag and budget filters
-- Explore map with a marker per spot, sharing the feed's filters
+- Newest-first feed with paging, pull to refresh, search, and tag and budget filters; the last-used tags and budget are remembered
+- Explore map with a marker for every matching spot, sharing the feed's filters
 - Create a spot: pin on the map or GPS, camera or gallery photo, caption, tags, budget, review, publish
-- Like, save and comment; edit and delete your own spots; delete your own comments
-- Profile with photo, bio, stats and your spots; a private Saved list
+- Like, save, comment and share; edit and delete your own spots; delete your own comments
+- Profile with photo, bio, stats and your spots and the spots you liked; a private Saved list
 
 What is missing or unverified is listed under [Known limitations](#known-limitations).
 
@@ -147,6 +147,7 @@ lib/
   core/                Theme, navigation, configuration, photo picker, shared widgets
   models/              Spot, Profile, Comment, filters, validation, tag/budget vocabulary
   data/repositories/   Repository contracts, Supabase and mock versions, providers
+  data/preferences/    The last-used filter, kept on the device
   data/fixtures/       Sample data for preview and tests
   features/            One folder per feature: auth, feed, explore, search,
                        create_spot, spot_detail, saved, profile, navigation
@@ -170,11 +171,11 @@ Supabase access stays behind repositories and Provider state, so widgets never d
 | `Spot` | `id`, `author` (`Profile`), `caption`, `createdAt`, `placeName?`, `latitude?`, `longitude?`, `photoReference?`, `tags`, `budgetLabel?`, `likeCount?` |
 | `Comment` | `id`, `spotId`, `author` (`Profile`), `text`, `createdAt` |
 
-**Repository** (`SpotRepository`): `listSpots` (newest first, keyset pages, optional `SpotFilter`), `listSpotsByAuthor` (one user's newest 100 spots for Profile), `getSpot`, `uploadSpotPhoto`, `deleteSpotPhoto`, `createSpot`, `editSpot`, `deleteSpot` (fails if no row was deleted), `isSpotLiked`, `likeSpot`, `unlikeSpot`, `isSpotSaved`, `saveSpot`, `unsaveSpot`, `listSavedSpots` (newest 100), `listComments` (latest 100), `addComment`, `deleteComment`. `SpotProvider` exposes the loaded feed and filter to widgets; its `savedRevision` and `postsRevision` counters tell Saved and Profile to reload after a change.
+**Repository** (`SpotRepository`): `listSpots` (newest first, keyset pages, optional `SpotFilter`), `listSpotsByAuthor` (one user's newest 100 spots for Profile), `getSpot`, `uploadSpotPhoto`, `deleteSpotPhoto`, `createSpot`, `editSpot`, `deleteSpot` (fails if no row was deleted), `isSpotLiked`, `likeSpot`, `unlikeSpot`, `isSpotSaved`, `saveSpot`, `unsaveSpot`, `listSavedSpots` (newest 100), `listLikedSpots` (latest 100 likes), `listComments` (latest 100), `addComment`, `deleteComment`. `SpotProvider` exposes the loaded feed and filter to widgets; its `savedRevision` and `postsRevision` counters tell Saved, Liked and Profile to reload after a change.
 
 `AuthRepository` covers accounts, the profile row and `uploadAvatar`/`deleteAvatar`. `AuthProvider.updateProfile(profile, photo:)` uploads a new photo first, saves the row, then removes whichever file is no longer used. If the save fails it checks the stored row before removing the upload, because only the response may have been lost. If that check fails too, it keeps the upload.
 
-**Tags, budgets, and search:** `SpotVocabulary` (`lib/models/spot_vocabulary.dart`) is the only list of tags and budgets. Records store its stable values (`good_for_studying`, `under_100_egp`); the UI shows its labels. Feed and Explore share one search/filter bar backed by `SpotProvider.filter`, so both show the same results. Active filters appear as removable chips with a Clear all action. When nothing matches, both screens show a no-match state with Clear filters, kept separate from the load-error state. A spot matches when it has every selected tag, the selected budget, and the search text in its caption or place name (case-insensitive substring; punctuation is ignored). Filtering runs in the Supabase query, so it covers all records, not just the loaded page. Values saved before the vocabulary that the `202612040001` migration could not map are shown as stored but don't match any filter.
+**Tags, budgets, and search:** `SpotVocabulary` (`lib/models/spot_vocabulary.dart`) is the only list of tags and budgets. Records store its stable values (`good_for_studying`, `under_100_egp`); the UI shows its labels. Feed and Explore share one search/filter bar backed by `SpotProvider.filter`, so both show the same results. Active filters appear as removable chips with a Clear all action. When nothing matches, both screens show a no-match state with Clear filters, kept separate from the load-error state. A spot matches when it has every selected tag, the selected budget, and the search text in its caption or place name (case-insensitive substring; punctuation is ignored). Filtering runs in the Supabase query, so it covers all records, not just the loaded page. `FilterPreferences` stores the selected tags and budget with `shared_preferences` and restores them at startup; search text is not stored. Values saved before the vocabulary that the `202612040001` migration could not map are shown as stored but don't match any filter.
 
 **Routes** (`AppRoutes`)
 
@@ -185,6 +186,7 @@ Supabase access stays behind repositories and Provider state, so widgets never d
 | `/`, `/explore`, `/saved`, `/profile` | Main shell on that tab | — |
 | `/create` → `/create/details` → `/create/review` | Create-a-spot flow | `CreateSpotReviewArgs` for review |
 | `/spot-detail` | Spot detail | `Spot` |
+| `/liked` | Spots the user liked, opened from Profile | — |
 | `/profile/edit` | Edit profile; saves, then pops the saved `Profile` (stays open with the edits if saving fails) | `Profile` |
 
 ## Backend
@@ -222,7 +224,7 @@ Run `bash supabase/tests/run_local.sh` with PostgreSQL tools on PATH to test bot
 
 For map tiles the app uses the documented URL, identifies itself as `com.outspot.app`, and always shows `© OpenStreetMap contributors`, linked to the licence. Viewed tiles are cached on the device (about 100 MB, honouring the server's expiry headers). Expired tiles need a connection. There is no offline download or area prefetch, and none may be added while using this server. When tiles fail, a **Retry map tiles** button appears; the pin, coordinates and markers keep working.
 
-**First-release limits.** The feed loads 20 spots at a time. Profile, Saved and a spot's comments load the newest 100 records; beyond that, counts show `100+`. Photos are decoded at screen width and kept in memory only, so they download again after a restart. Tabs load the first time they are opened.
+**First-release limits.** The feed loads 20 spots at a time. Opening Explore loads the remaining matching spots in one request, up to the newest 500 in total. Profile, Saved, Liked and a spot's comments load the newest 100 records; beyond that, counts show `100+`. Photos are decoded at screen width and kept in memory only, so they download again after a restart. Tabs load the first time they are opened.
 
 ## Troubleshooting
 
@@ -264,8 +266,8 @@ For handoff, the current owner opens a focused PR with the related task, changed
 ## Known limitations
 
 - **iOS** is not built or verified; see [iOS](#ios).
-- **Release sign-off:** the release candidate has not been checked against the live backend. The open rows are in the [acceptance checklist](docs/acceptance-checklist.md).
-- **Sharing:** the **Share** button on a spot only shows a notice.
+- **Release sign-off:** the core journey passed against a live backend on 5 December 2026, but this release candidate, which has changed since, has not been checked against one. The open rows are in the [acceptance checklist](docs/acceptance-checklist.md).
+- **Sharing** sends the place name, caption and an OpenStreetMap link. There is no link that opens the spot in the app.
 - **Expired sessions:** a session revoked elsewhere keeps working until its access token expires, up to an hour. When the refresh then fails, the app signs out: the current screen stays open, the next action that needs an account opens **Sign in**, and a relaunch starts signed out. Nothing is reported as saved.
 - **Like counts** on feed cards refresh with the feed; other people's new likes appear after a pull to refresh.
 - **Photo cleanup** is best effort. A request interrupted at the wrong moment can leave an unused file in storage.
