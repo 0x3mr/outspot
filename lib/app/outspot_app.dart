@@ -15,7 +15,7 @@ class OutspotApp extends StatelessWidget {
         ? AppRoutes.feed
         : AppRoutes.login;
     return MaterialApp(
-      title: 'Outspot',
+      title: 'outspot',
       theme: AppTheme.light,
       initialRoute: initialRoute,
       onGenerateInitialRoutes: (initialRoute) => [

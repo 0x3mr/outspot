@@ -4,7 +4,7 @@ class SupabaseConfig {
     'SUPABASE_PUBLISHABLE_KEY',
   );
   static const previewEnabled = bool.fromEnvironment('OUTSPOT_PREVIEW');
-  static const authRedirectUrl = 'com.example.outspot://login-callback';
+  static const authRedirectUrl = 'com.outspot.app://login-callback';
 
   static bool get isPreviewMode =>
       previewEnabled && url.isEmpty && publishableKey.isEmpty;
