@@ -197,7 +197,7 @@ void main() {
         ),
       );
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Place name'),
+        find.widgetWithText(TextFormField, 'Place name (optional)'),
         'Garden',
       );
       await tester.enterText(

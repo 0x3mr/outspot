@@ -28,6 +28,7 @@ class CreateSpotReviewArgs {
     this.budget,
   });
 
+  /// Optional; may be empty.
   final String placeName;
   final String caption;
   final LatLng? coordinates;
@@ -107,10 +108,11 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
       }
 
       if (mounted) setState(() => _uploading = false);
+      final placeName = args.placeName.trim();
       final spot = Spot(
         id: _requestId,
         author: author,
-        placeName: args.placeName.trim(),
+        placeName: placeName.isEmpty ? null : placeName,
         caption: args.caption.trim(),
         latitude: args.coordinates!.latitude,
         longitude: args.coordinates!.longitude,
@@ -159,9 +161,6 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
   }
 
   String? _validateArgs() {
-    if (args.placeName.trim().isEmpty) {
-      return 'Add a place name before publishing.';
-    }
     final error = SpotValidation.caption(args.caption);
     if (error != null) return error;
     if (!SpotValidation.validOptions(args.tags, args.budget)) {
@@ -283,12 +282,13 @@ class _CreateSpotReviewScreenState extends State<CreateSpotReviewScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    Text(
-                      args.placeName,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
+                    if (args.placeName.trim().isNotEmpty)
+                      Text(
+                        args.placeName,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
                     if (args.coordinates != null) ...[
                       const SizedBox(height: 2),
                       Row(

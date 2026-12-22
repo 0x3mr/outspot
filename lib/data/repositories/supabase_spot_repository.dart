@@ -262,6 +262,22 @@ class SupabaseSpotRepository implements SpotRepository {
   }
 
   @override
+  Future<List<Spot>> listLikedSpots() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return const [];
+
+    final rows = await _client
+        .from('spot_likes')
+        .select('spot:spots!inner($_spotSelection)')
+        .eq('user_id', userId)
+        .order('created_at', ascending: false)
+        .limit(maxListedRecords);
+    return rows
+        .map((row) => Spot.fromMap(row['spot'] as Map<String, dynamic>))
+        .toList(growable: false);
+  }
+
+  @override
   Future<List<Comment>> listComments(String spotId) async {
     final rows = await _client
         .from('comments')

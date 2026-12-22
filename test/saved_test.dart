@@ -8,6 +8,7 @@ import 'package:outspot/data/repositories/mock_auth_repository.dart';
 import 'package:outspot/data/repositories/mock_spot_repository.dart';
 import 'package:outspot/data/repositories/spot_provider.dart';
 import 'package:outspot/data/repositories/spot_repository.dart';
+import 'package:outspot/features/profile/screens/liked_screen.dart';
 import 'package:outspot/features/saved/screens/saved_screen.dart';
 import 'package:outspot/models/spot.dart';
 import 'package:provider/provider.dart';
@@ -101,6 +102,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('A quiet spot for your next outing.'), findsOneWidget);
+  });
+
+  testWidgets('profile opens the liked spots, which follow likes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = MockSpotRepository();
+    await tester.pumpWidget(_withProviders(repository, const OutspotApp()));
+    await tester.tap(find.text('Explore the preview'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Liked spots'));
+    await tester.pumpAndSettle();
+    expect(find.text('No liked spots yet'), findsOneWidget);
+
+    final provider = tester
+        .element(find.byType(LikedScreen))
+        .read<SpotProvider>();
+    await provider.likeSpot('spot-1');
+    await provider.likeSpot('spot-2');
+    await tester.pumpAndSettle();
+    final cafe = tester.getTopLeft(find.text('Sample Cafe'));
+    final garden = tester.getTopLeft(find.text('Sample Garden'));
+    expect(garden.dy, lessThan(cafe.dy), reason: 'latest like comes first');
+
+    await provider.unlikeSpot('spot-2');
+    await tester.pumpAndSettle();
+    expect(find.text('Sample Garden'), findsNothing);
+    expect(find.text('Sample Cafe'), findsOneWidget);
   });
 
   testWidgets('profile links to saved places and back to the feed', (

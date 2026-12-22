@@ -89,7 +89,7 @@ void main() {
       );
 
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Place name'),
+        find.widgetWithText(TextFormField, 'Place name (optional)'),
         'Quiet Rooftop',
       );
       await tester.enterText(
@@ -231,6 +231,76 @@ void main() {
     },
   );
 
+  testWidgets('a spot without a place name publishes with none', (
+    tester,
+  ) async {
+    final repo = _TrackingSpotRepository();
+    final authRepo = MockAuthRepository();
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => AuthProvider(authRepo)),
+          Provider<SpotRepository>.value(value: repo),
+          ChangeNotifierProvider(create: (_) => SpotProvider(repo)),
+        ],
+        child: MaterialApp(
+          onGenerateRoute: AppRouter.onGenerateRoute,
+          home: CreateSpotDetailsScreen(
+            pickImage: (_) async => XFile.fromData(
+              samplePngBytes,
+              name: 'spot.png',
+              mimeType: 'image/png',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Take Photo'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Caption'),
+      'A bench by the river',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Preview spot'));
+    await tester.pumpAndSettle();
+    final review = tester.widget<CreateSpotReviewScreen>(
+      find.byType(CreateSpotReviewScreen),
+    );
+    expect(review.args.placeName, isEmpty);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        key: UniqueKey(),
+        providers: [
+          ChangeNotifierProvider(create: (_) => AuthProvider(authRepo)),
+          Provider<SpotRepository>.value(value: repo),
+          ChangeNotifierProvider(create: (_) => SpotProvider(repo)),
+        ],
+        child: MaterialApp(
+          home: CreateSpotReviewScreen(
+            args: CreateSpotReviewArgs(
+              placeName: '  ',
+              caption: 'A bench by the river',
+              coordinates: const LatLng(30.0444, 31.2357),
+              photoBytes: samplePngBytes,
+              photoFileName: 'spot.png',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Publish spot'));
+    await tester.pumpAndSettle();
+    expect(repo.createCount, 1);
+    // The database rejects a blank name but accepts null.
+    expect(repo.lastCreated!.placeName, isNull);
+  });
+
   testWidgets('publishing without a loaded profile stops before upload', (
     tester,
   ) async {
@@ -294,7 +364,7 @@ void main() {
       ),
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Place name'),
+      find.widgetWithText(TextFormField, 'Place name (optional)'),
       '  Garden  ',
     );
     final caption = find.widgetWithText(TextFormField, 'Caption');

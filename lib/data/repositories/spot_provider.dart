@@ -5,16 +5,24 @@ import '../../models/spot_filter.dart';
 import 'spot_repository.dart';
 
 class SpotProvider extends ChangeNotifier {
-  SpotProvider(this._repository, {this.pageSize = 20});
+  SpotProvider(
+    this._repository, {
+    this.pageSize = 20,
+    SpotFilter filter = SpotFilter.none,
+    this.onFilterChanged,
+  }) : _filter = filter;
 
   final SpotRepository _repository;
   final int pageSize;
+
+  /// Called with each newly applied filter, for example to store it.
+  final ValueChanged<SpotFilter>? onFilterChanged;
   List<Spot> _spots = [];
   bool _isLoading = false;
   bool _isLoadingMore = false;
   bool _hasMore = true;
   String? _error;
-  SpotFilter _filter = SpotFilter.none;
+  SpotFilter _filter;
   int _loadGeneration = 0;
   Future<void>? _currentLoad;
   int _successfulLoads = 0;
@@ -44,6 +52,7 @@ class SpotProvider extends ChangeNotifier {
   Future<void> applyFilter(SpotFilter filter) {
     if (filter == _filter) return Future.value();
     _filter = filter;
+    onFilterChanged?.call(filter);
     _spots = [];
     _hasMore = true;
     return loadSpots();
@@ -91,7 +100,14 @@ class SpotProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> loadMoreSpots() async {
+  Future<void> loadMoreSpots() => _loadMore(pageSize);
+
+  /// Loads the remaining matching spots in one request, until [max] are held.
+  Future<void> loadUpTo(int max) async {
+    if (_spots.length < max) await _loadMore(max - _spots.length);
+  }
+
+  Future<void> _loadMore(int count) async {
     if (_isLoading || _isLoadingMore || !_hasMore || _spots.isEmpty) return;
     final generation = _loadGeneration;
     _isLoadingMore = true;
@@ -100,7 +116,7 @@ class SpotProvider extends ChangeNotifier {
     try {
       final cursor = _spots.last.createdAt;
       final nextPage = await _repository.listSpots(
-        limit: pageSize,
+        limit: count,
         before: cursor,
         filter: _filter,
       );
@@ -111,7 +127,7 @@ class SpotProvider extends ChangeNotifier {
             if (!existingIds.contains(spot.id)) spot,
         ];
         _spots = [..._spots, ...uniqueNext];
-        _hasMore = nextPage.length >= pageSize;
+        _hasMore = nextPage.length >= count;
       }
     } catch (exception) {
       if (generation == _loadGeneration) _error = exception.toString();

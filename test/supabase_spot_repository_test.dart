@@ -134,7 +134,19 @@ void main() {
     final requests = <Uri>[];
     server.listen((request) async {
       requests.add(request.uri);
-      final rows = request.uri.path.endsWith('/comments')
+      final rows = request.uri.path.endsWith('/spot_likes')
+          ? [
+              {
+                'spot': {
+                  ...sampleSpots.first.toMap(includeIdentity: true),
+                  'author': sampleProfile.toMap(),
+                  'likes': [
+                    {'count': 3},
+                  ],
+                },
+              },
+            ]
+          : request.uri.path.endsWith('/comments')
           ? [
               for (final hour in [2, 1])
                 {
@@ -176,13 +188,19 @@ void main() {
     await repository.listSpotsByAuthor('user-1');
     await repository.listSavedSpots();
     final comments = await repository.listComments('s');
+    expect(await repository.listLikedSpots(), hasLength(1));
 
     expect(requests.map((uri) => uri.queryParameters['limit']), [
       '20',
       '100',
       '100',
       '100',
+      '100',
     ]);
+    final liked = requests[4].queryParameters;
+    expect(liked['select'], startsWith('spot:spots!inner('));
+    expect(liked['user_id'], 'eq.user-1');
+    expect(liked['order'], startsWith('created_at.desc'));
     final saved = requests[2].queryParameters;
     expect(saved['select'], contains('saved_spots!inner(spot_id)'));
     expect(saved['saved_spots.user_id'], 'eq.user-1');

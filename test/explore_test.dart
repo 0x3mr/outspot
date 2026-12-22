@@ -49,6 +49,61 @@ void main() {
     },
   );
 
+  testWidgets('the map loads matching spots beyond the first feed page', (
+    tester,
+  ) async {
+    final repository = MockSpotRepository();
+    for (var i = 0; i < 45; i++) {
+      await repository.createSpot(
+        Spot(
+          id: 'extra-$i',
+          author: sampleProfile,
+          caption: 'Extra $i',
+          tags: const ['quiet'],
+          latitude: 30 + i / 1000,
+          longitude: 31.2,
+          createdAt: DateTime.utc(2025).add(Duration(hours: i)),
+        ),
+      );
+    }
+    final provider = SpotProvider(repository);
+    addTearDown(provider.dispose);
+    final tab = ValueNotifier(0);
+    addTearDown(tab.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: provider,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: tab,
+              builder: (_, index, _) => IndexedStack(
+                index: index,
+                children: const [Text('Feed'), ExploreScreen()],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await provider.loadSpots();
+    await tester.pumpAndSettle();
+    expect(provider.spots, hasLength(20), reason: 'the map is hidden');
+
+    tab.value = 1;
+    await tester.pumpAndSettle();
+    expect(provider.spots, hasLength(51));
+    expect(provider.hasMore, isFalse);
+    List<Marker> markers() =>
+        tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers;
+    expect(markers().length, greaterThanOrEqualTo(45));
+
+    await provider.applyFilter(const SpotFilter(tags: {'quiet'}));
+    await tester.pumpAndSettle();
+    expect(markers().length, provider.spots.length);
+    expect(provider.spots.length, greaterThanOrEqualTo(45));
+  });
+
   testWidgets('ExploreScreen distinguishes empty map and query error states', (
     tester,
   ) async {

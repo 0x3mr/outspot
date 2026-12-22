@@ -7,6 +7,7 @@ class AppRoutes {
   static const createSpotDetails = '/create/details';
   static const createSpotReview = '/create/review';
   static const saved = '/saved';
+  static const liked = '/liked';
   static const profile = '/profile';
   static const editProfile = '/profile/edit';
   static const spotDetail = '/spot-detail';
@@ -21,6 +22,7 @@ class AppRoutes {
     createSpotDetails: 'Add details',
     createSpotReview: 'Review spot',
     saved: 'Saved',
+    liked: 'Liked spots',
     profile: 'Profile',
     editProfile: 'Edit profile',
     spotDetail: 'Spot Detail',

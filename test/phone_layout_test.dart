@@ -154,7 +154,7 @@ void main() {
         tester,
       ) async {
         await show(tester, const CreateSpotDetailsScreen());
-        await enter(tester, 'Place name', 'Nile');
+        await enter(tester, 'Place name (optional)', 'Nile');
         await enter(tester, 'Caption', 'Caption ' * 30);
         final submit = find.text('Preview spot');
         await reveal(tester, submit);

@@ -35,7 +35,7 @@ class SpotMarkerPreview extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
-                  spot.placeName ?? 'Unknown place',
+                  spot.placeName ?? 'Unnamed place',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                     color: AppColors.midnightInk,

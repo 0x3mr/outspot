@@ -37,6 +37,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   static final _defaultCenter = LatLng(30.0370, 31.2270);
   static const _defaultZoom = 12.5;
 
+  /// Enough for this release, and still one light request.
+  static const _maxMarkers = 500;
+
   @override
   void initState() {
     super.initState();
@@ -129,9 +132,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
             icon: Icons.place_outlined,
             label: 'No mapped spots yet',
           )
-        : const _MapStatusChip(
+        : _MapStatusChip(
             icon: Icons.explore_rounded,
-            label: 'Find a spot nearby',
+            label:
+                (provider?.hasMore ?? false) &&
+                    provider!.spots.length >= _maxMarkers
+                ? 'Showing the newest $_maxMarkers spots'
+                : 'Find a spot nearby',
           );
   }
 
@@ -147,6 +154,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final selectedSpot = _reconcileSelectedSpot(mappableSpots);
     final isLoading = provider?.isLoading ?? false;
     final error = provider?.error;
+
+    // The feed pages, but the map should show every matching place. A hidden
+    // tab waits until it is opened.
+    if (provider != null &&
+        Visibility.of(context) &&
+        provider.hasMore &&
+        !isLoading &&
+        !provider.isLoadingMore &&
+        error == null &&
+        provider.spots.isNotEmpty &&
+        provider.spots.length < _maxMarkers) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) provider.loadUpTo(_maxMarkers);
+      });
+    }
 
     return Stack(
       children: [

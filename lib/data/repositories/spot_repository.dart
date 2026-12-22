@@ -4,7 +4,7 @@ import '../../models/comment.dart';
 import '../../models/spot.dart';
 import '../../models/spot_filter.dart';
 
-/// The most records that Profile, Saved and a spot's comments load at once.
+/// The most records that Profile, Saved, Liked and a spot's comments load at once.
 /// The feed pages instead.
 const maxListedRecords = 100;
 
@@ -54,6 +54,9 @@ abstract class SpotRepository {
 
   /// The newest [maxListedRecords] spots that the signed-in user saved.
   Future<List<Spot>> listSavedSpots();
+
+  /// The [maxListedRecords] spots that the signed-in user liked most recently.
+  Future<List<Spot>> listLikedSpots();
 
   /// The latest [maxListedRecords] comments, oldest first.
   Future<List<Comment>> listComments(String spotId);

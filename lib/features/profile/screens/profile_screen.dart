@@ -65,6 +65,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Navigator.pushNamed(context, AppRoutes.spotDetail, arguments: spot),
       onCreateSpot: () => Navigator.pushNamed(context, AppRoutes.createSpot),
       onOpenSaved: _openSaved,
+      onOpenLiked: () => Navigator.pushNamed(context, AppRoutes.liked),
     );
   }
 

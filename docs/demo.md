@@ -18,13 +18,13 @@ About five minutes. Rehearse on the exact APK that will be submitted.
 | Step | Show | Say |
 | --- | --- | --- |
 | 1 | Launch and sign in as the presenter | Accounts use Supabase authentication; the session is kept after a restart |
-| 2 | Scroll the feed, then filter by a tag and a budget | Small local places by mood and price, not star ratings |
+| 2 | Scroll the feed, then filter by a tag and a budget (clear any filter left from the rehearsal first) | Small local places by mood and price, not star ratings |
 | 3 | Open Explore with the filter still on, tap a marker, open the spot | Feed and map share one state through Provider |
 | 4 | Clear filters, tap **+**, centre on GPS, adjust the pin, confirm | Location with a manual fallback |
 | 5 | Take a photo, add name, caption, two tags and a budget, review, publish | The photo goes to storage and the record to PostgreSQL |
 | 6 | Show the new spot at the top of the feed and on the map | One write updates every screen |
 | 7 | Open a friend's spot; like, save and comment | The database allows one like per user and only your own writes |
-| 8 | Open Saved, then Profile | Saved is private; the profile shows your spots and likes |
+| 8 | Tap **Share** on a spot, then open Saved, Profile and **Liked spots** | Saved is private; the profile shows your spots and the ones you liked |
 | 9 | Close and reopen the app | The session and data are still there |
 
 ## If something fails

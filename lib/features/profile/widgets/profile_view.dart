@@ -24,6 +24,7 @@ class ProfileView extends StatelessWidget {
     this.onOpenSpot,
     this.onCreateSpot,
     this.onOpenSaved,
+    this.onOpenLiked,
     this.onSignOut,
   });
 
@@ -36,6 +37,7 @@ class ProfileView extends StatelessWidget {
   final ValueChanged<Spot>? onOpenSpot;
   final VoidCallback? onCreateSpot;
   final VoidCallback? onOpenSaved;
+  final VoidCallback? onOpenLiked;
   final VoidCallback? onSignOut;
 
   @override
@@ -117,7 +119,21 @@ class ProfileView extends StatelessWidget {
                 ),
               if (onOpenSaved != null) ...[
                 const SizedBox(height: AppSpacing.sm),
-                _SavedPlacesLink(onTap: onOpenSaved!),
+                _ProfileLink(
+                  icon: Icons.bookmark_rounded,
+                  title: 'Saved places',
+                  subtitle: 'Only visible to you',
+                  onTap: onOpenSaved!,
+                ),
+              ],
+              if (onOpenLiked != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                _ProfileLink(
+                  icon: Icons.favorite_rounded,
+                  title: 'Liked spots',
+                  subtitle: 'Spots you gave a heart',
+                  onTap: onOpenLiked!,
+                ),
               ],
               if (onSignOut != null) ...[
                 const SizedBox(height: AppSpacing.sm),
@@ -196,9 +212,17 @@ class _ProfileStats extends StatelessWidget {
   );
 }
 
-class _SavedPlacesLink extends StatelessWidget {
-  const _SavedPlacesLink({required this.onTap});
+class _ProfileLink extends StatelessWidget {
+  const _ProfileLink({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
 
+  final IconData icon;
+  final String title;
+  final String subtitle;
   final VoidCallback onTap;
 
   @override
@@ -211,12 +235,9 @@ class _SavedPlacesLink extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: ListTile(
       onTap: onTap,
-      leading: const Icon(
-        Icons.bookmark_rounded,
-        color: AppColors.electricPurple,
-      ),
-      title: const Text('Saved places'),
-      subtitle: const Text('Only visible to you'),
+      leading: Icon(icon, color: AppColors.electricPurple),
+      title: Text(title),
+      subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right_rounded),
     ),
   );
