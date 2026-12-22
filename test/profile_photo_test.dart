@@ -24,6 +24,7 @@ class _Avatars extends MockAuthRepository {
   bool failUpload = false;
   bool failSave = false;
   bool loseResponse = false;
+  bool failRead = false;
   int uploads = 0;
   Profile? _row = const Profile(
     id: 'me',
@@ -36,7 +37,10 @@ class _Avatars extends MockAuthRepository {
   bool get hasSession => _row != null;
 
   @override
-  Future<Profile?> currentProfile() async => _row;
+  Future<Profile?> currentProfile() async {
+    if (failRead) throw StateError('offline');
+    return _row;
+  }
 
   @override
   Future<String> uploadAvatar({
@@ -204,6 +208,19 @@ void main() {
     expect(find.text('Profile updated'), findsOneWidget);
     expect(repository.stored, {auth.profile!.avatarUrl});
     expect(auth.profile?.avatarUrl, contains('new-1'));
+  });
+
+  testWidgets('an upload is kept when the save result is unknown', (
+    tester,
+  ) async {
+    await open(tester);
+    await choose(tester);
+    repository
+      ..loseResponse = true
+      ..failRead = true;
+    await save(tester);
+    expect(find.textContaining('Could not update profile.'), findsOneWidget);
+    expect(repository.stored, hasLength(2));
   });
 
   testWidgets('removing the photo deletes its file after saving', (

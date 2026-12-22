@@ -96,29 +96,26 @@ class AuthProvider extends ChangeNotifier {
       updated = await _repository.updateProfile(profile);
     } catch (_) {
       if (uploadedUrl == null) rethrow;
-      final saved = await _savedWithAvatar(uploadedUrl);
-      if (saved == null) {
+      // Only the response may have been lost. Upload URLs are unique, so the
+      // stored profile shows whether the save went through.
+      Profile? stored;
+      try {
+        stored = await _repository.currentProfile();
+      } catch (_) {
+        // Unknown outcome: an unused file is better than a broken photo.
+      }
+      if (stored == null) rethrow;
+      if (stored.avatarUrl != uploadedUrl) {
         await _discardAvatar(uploadedUrl);
         rethrow;
       }
-      updated = saved;
+      updated = stored;
     }
     _setProfile(updated);
     if (previousUrl != null && previousUrl != updated.avatarUrl) {
       await _discardAvatar(previousUrl);
     }
     return updated;
-  }
-
-  /// A failed save may only have lost its response. Upload URLs are unique, so
-  /// finding [url] on the stored profile proves that the save went through.
-  Future<Profile?> _savedWithAvatar(String url) async {
-    try {
-      final stored = await _repository.currentProfile();
-      return stored?.avatarUrl == url ? stored : null;
-    } catch (_) {
-      return null;
-    }
   }
 
   Future<void> _discardAvatar(String url) async {

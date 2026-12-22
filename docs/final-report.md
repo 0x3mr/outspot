@@ -88,7 +88,7 @@ The README has the [full access table](../README.md#access-rules).
 
 | Check | Result |
 | --- | --- |
-| Unit and widget tests | 162 passed, 22 December 2026, Flutter 3.47.8 |
+| Unit and widget tests | 163 passed, 22 December 2026, Flutter 3.47.8 |
 | Static analysis and format | No issues |
 | SQL policy and constraint suites | Passed 17 December 2026 on an isolated PostgreSQL; not repeated since, and no migration has changed |
 | Release APK, preview mode, emulator | Main journey passed: register, browse, filter, map, create with camera photo, like, save, comment, edit and delete, profile photo |

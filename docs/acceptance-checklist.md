@@ -68,7 +68,7 @@ Use the numbered core journey and recovery cases above on the merged Android rel
 
 Two release APKs were installed:
 
-- **Preview** (`OUTSPOT_PREVIEW=true`, sample data) for the journey below. It was built just before `b780c58`; the only difference is a spacing fix on the map preview card.
+- **Preview** (`OUTSPOT_PREVIEW=true`, sample data) for the journey below. It was built just before `b780c58`; the only difference is a spacing fix on the map preview card. A later fix to failed profile-photo saves is covered by a widget test.
 - **Live configuration**, built with the documented command. `check_release.dart` passed. It installed as `outspot` 1.0.0 and started cleanly, but the project's Supabase address did not resolve. Sign-in showed a connection message and Feed showed **Something went wrong** with **Try again**.
 
 There were no app crashes or Flutter errors in the device log. "Preview" below means the interface passed with sample data. **Every case still needs a pass against the live project before sign-off.**
