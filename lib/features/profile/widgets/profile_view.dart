@@ -6,6 +6,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_page_padding.dart';
 import '../../../core/widgets/app_state_widgets.dart';
+import '../../../data/repositories/spot_repository.dart';
 import '../../../models/profile.dart';
 import '../../../models/spot.dart';
 import '../../feed/widgets/spot_card.dart';
@@ -176,13 +177,19 @@ class _ProfileStats extends StatelessWidget {
       children: [
         Expanded(
           child: _ProfileStat(
-            value: postCount,
+            value: cappedCount(postCount),
             label: postCount == 1 ? 'Post' : 'Posts',
           ),
         ),
         Container(width: 1, height: 32, color: AppColors.softBorder),
         Expanded(
-          child: _ProfileStat(value: likesReceived, label: 'Likes received'),
+          child: _ProfileStat(
+            // Only the listed spots are counted.
+            value: postCount < maxListedRecords
+                ? '$likesReceived'
+                : '$likesReceived+',
+            label: 'Likes received',
+          ),
         ),
       ],
     ),
@@ -218,14 +225,14 @@ class _SavedPlacesLink extends StatelessWidget {
 class _ProfileStat extends StatelessWidget {
   const _ProfileStat({required this.value, required this.label});
 
-  final int value;
+  final String value;
   final String label;
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
       Text(
-        '$value',
+        value,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.w800,
           color: AppColors.midnightInk,

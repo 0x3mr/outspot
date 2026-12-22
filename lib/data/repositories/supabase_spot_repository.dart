@@ -55,7 +55,8 @@ class SupabaseSpotRepository implements SpotRepository {
         .from('spots')
         .select(_spotSelection)
         .eq('author_id', authorId)
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .limit(maxListedRecords);
     return rows.map((row) => Spot.fromMap(row)).toList(growable: false);
   }
 
@@ -247,20 +248,17 @@ class SupabaseSpotRepository implements SpotRepository {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return const [];
 
-    final savedRows = await _client
-        .from('saved_spots')
-        .select('spot_id')
-        .eq('user_id', userId);
-    final ids = savedRows.map((row) => row['spot_id'] as String).toList();
-    if (ids.isEmpty) return const [];
-
+    // The inner join keeps only saved spots, so one bounded query replaces a
+    // list of ids that would outgrow the request URL.
     final rows = await _client
         .from('spots')
-        .select(_spotSelection)
-        .inFilter('id', ids);
-    final spots = rows.map((row) => Spot.fromMap(row)).toList();
-    spots.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return List.unmodifiable(spots);
+        .select(
+          _spotSelection.replaceFirst('saved_spots(', 'saved_spots!inner('),
+        )
+        .eq('saved_spots.user_id', userId)
+        .order('created_at', ascending: false)
+        .limit(maxListedRecords);
+    return rows.map((row) => Spot.fromMap(row)).toList(growable: false);
   }
 
   @override
@@ -269,8 +267,11 @@ class SupabaseSpotRepository implements SpotRepository {
         .from('comments')
         .select(_commentSelection)
         .eq('spot_id', spotId)
-        .order('created_at');
-    return rows.map((row) => Comment.fromMap(row)).toList(growable: false);
+        .order('created_at', ascending: false)
+        .limit(maxListedRecords);
+    return rows.reversed
+        .map((row) => Comment.fromMap(row))
+        .toList(growable: false);
   }
 
   @override
