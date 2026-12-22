@@ -16,6 +16,7 @@ class SpotProvider extends ChangeNotifier {
   String? _error;
   SpotFilter _filter = SpotFilter.none;
   int _loadGeneration = 0;
+  Future<void>? _currentLoad;
   int _successfulLoads = 0;
   int get successfulLoads => _successfulLoads;
   int _savedRevision = 0;
@@ -50,7 +51,20 @@ class SpotProvider extends ChangeNotifier {
 
   Future<void> clearFilter() => applyFilter(SpotFilter.none);
 
-  Future<void> loadSpots() async {
+  /// For pull to refresh and Retry: joins a load that is already running
+  /// instead of requesting the same page again.
+  Future<void> refresh() => _currentLoad ?? loadSpots();
+
+  /// Always starts a new load. Results of an older one are dropped.
+  Future<void> loadSpots() {
+    late final Future<void> load;
+    load = _load().whenComplete(() {
+      if (identical(_currentLoad, load)) _currentLoad = null;
+    });
+    return _currentLoad = load;
+  }
+
+  Future<void> _load() async {
     final generation = ++_loadGeneration;
     _isLoading = true;
     _isLoadingMore = false;

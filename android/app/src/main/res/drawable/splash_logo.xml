@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The circle fills the two thirds that Android 12+ shows of a splash icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="162dp"
+    android:height="162dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#7C3AED"
+        android:pathData="M54,18A36,36 0 1,1 54,90A36,36 0 1,1 54,18Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,79C54,79 36,61.5 36,46A18,18 0 1,1 72,46C72,61.5 54,79 54,79Z" />
+    <path
+        android:fillColor="#7C3AED"
+        android:pathData="M61.5,38.5L57,49L46.5,53.5L51,43Z" />
+</vector>

@@ -1,13 +1,21 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/supabase_config.dart';
 import '../../models/profile.dart';
 import 'auth_repository.dart';
+import 'image_storage.dart';
 
 class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository(this._client);
 
   final SupabaseClient _client;
+  late final _avatars = ImageStorage(
+    _client,
+    bucket: 'avatars',
+    maxMegabytes: 5,
+  );
 
   @override
   bool get requiresAuthentication => true;
@@ -80,6 +88,15 @@ class SupabaseAuthRepository implements AuthRepository {
         .single();
     return Profile.fromMap(row);
   }
+
+  @override
+  Future<String> uploadAvatar({
+    required Uint8List bytes,
+    required String fileName,
+  }) => _avatars.upload(bytes: bytes, fileName: fileName);
+
+  @override
+  Future<void> deleteAvatar(String avatarUrl) => _avatars.delete(avatarUrl);
 
   @override
   Future<void> signOut() => _client.auth.signOut();

@@ -1,5 +1,5 @@
 name: outspot
-description: "A new Flutter project."
+description: "Discover and share places worth visiting."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -35,11 +35,13 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   provider: ^6.1.5+1
-  flutter_map: ^7.0.2
+  # 8.4 needs a newer Flutter than the 3.32.x pinned in CI.
+  flutter_map: ">=8.3.2 <8.4.0"
   latlong2: ^0.9.1
   supabase_flutter: ^2.15.4
   image_picker: ^1.2.1
   geolocator: ^14.0.2
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:

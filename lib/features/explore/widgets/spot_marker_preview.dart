@@ -78,6 +78,7 @@ class SpotMarkerPreview extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
+              spacing: AppSpacing.md,
               children: [
                 Text(
                   '${spot.latitude!.toStringAsFixed(4)}, ${spot.longitude!.toStringAsFixed(4)}',

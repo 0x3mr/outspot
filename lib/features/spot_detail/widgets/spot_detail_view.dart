@@ -8,6 +8,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_state_widgets.dart';
 import '../../../core/widgets/app_tag_chip.dart';
+import '../../../core/widgets/spot_photo.dart';
 import '../../../data/fixtures/sample_data.dart';
 import '../../../data/repositories/auth_error_messages.dart';
 import '../../../data/repositories/auth_provider.dart';
@@ -18,6 +19,7 @@ import '../../../models/profile.dart';
 import '../../../models/spot.dart';
 import '../../../models/spot_validation.dart';
 import '../../../models/spot_vocabulary.dart';
+import '../../profile/widgets/profile_avatar.dart';
 
 class SpotDetailView extends StatefulWidget {
   const SpotDetailView({super.key, required this.spot});
@@ -371,7 +373,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
       borderRadius: BorderRadius.circular(24),
       child: Stack(
         children: [
-          _buildPhoto(context),
+          SpotPhoto(reference: _spot.photoReference, height: 240),
           if (_spot.budgetLabel != null)
             Positioned(
               bottom: AppSpacing.sm,
@@ -404,94 +406,6 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPhoto(BuildContext context) {
-    final photoRef = _spot.photoReference;
-    if (photoRef != null && photoRef.isNotEmpty) {
-      if (photoRef.startsWith('http')) {
-        return Image.network(
-          photoRef,
-          height: 240,
-          width: double.infinity,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _buildFallback(context),
-        );
-      }
-      return Image.asset(
-        photoRef,
-        height: 240,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _buildFallback(context),
-      );
-    }
-    return _buildFallback(context);
-  }
-
-  Widget _buildFallback(BuildContext context) {
-    return Container(
-      height: 220,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.softLavender,
-            AppColors.paleCyan.withValues(alpha: 0.8),
-          ],
-        ),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned(
-            right: -20,
-            bottom: -20,
-            child: Icon(
-              Icons.explore_rounded,
-              size: 160,
-              color: AppColors.electricPurple.withValues(alpha: 0.08),
-            ),
-          ),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.85),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x14A855F7),
-                      blurRadius: 12,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.photo_camera_back_rounded,
-                  size: 28,
-                  color: AppColors.electricPurple,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Outspot place preview',
-                style: TextStyle(
-                  color: AppColors.slateGray.withValues(alpha: 0.9),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -548,18 +462,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
           ],
           Row(
             children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: AppColors.softLavender,
-                child: Text(
-                  _spot.author.username.characters.first.toUpperCase(),
-                  style: const TextStyle(
-                    color: AppColors.deepViolet,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
+              AuthorAvatar(author: _spot.author, radius: 16),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Column(
@@ -643,7 +546,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
           _SocialActionButton(
             icon: Icons.chat_bubble_outline_rounded,
             semanticLabel: 'Comments',
-            label: '${_comments.length}',
+            label: cappedCount(_comments.length),
             onTap: null,
           ),
           _SocialActionButton(
@@ -692,7 +595,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                '${_comments.length}',
+                cappedCount(_comments.length),
                 style: const TextStyle(
                   color: AppColors.deepViolet,
                   fontSize: 12,
@@ -739,19 +642,7 @@ class _SpotDetailViewState extends State<SpotDetailView> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CircleAvatar(
-                        radius: 14,
-                        backgroundColor: AppColors.softLavender,
-                        child: Text(
-                          comment.author.username.characters.first
-                              .toUpperCase(),
-                          style: const TextStyle(
-                            color: AppColors.deepViolet,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
+                      AuthorAvatar(author: comment.author, radius: 14),
                       const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: Column(

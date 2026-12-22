@@ -1,145 +1,195 @@
 # Outspot
 
-Outspot is a Flutter mobile application for discovering and sharing places.
+Outspot is a Flutter app for discovering and sharing places worth visiting. People browse a photo feed or a map, filter by tag and budget, and publish their own spots with a location and a photo.
 
-## Requirements
+<img src="docs/screenshots/03-feed.jpg" width="240" alt="Feed"> <img src="docs/screenshots/05-explore.jpg" width="240" alt="Explore map"> <img src="docs/screenshots/04-spot-detail.jpg" width="240" alt="Spot detail">
 
-- Flutter SDK
-- Android Studio
-- Android SDK and an Android emulator or compatible Android device
+More screens are in the [final report](docs/final-report.md).
 
-## Supported Platforms
+| Document | Contents |
+| --- | --- |
+| [Final report](docs/final-report.md) | Purpose, features by phase, stack, data and security, tests, limitations |
+| [Demo script](docs/demo.md) | Preparation, the walkthrough and what to do if something fails |
+| [Acceptance checklist](docs/acceptance-checklist.md) | Manual test cases and recorded results |
+| [Phase 1 concept](docs/phase-1-concept.md) | Original idea and milestone plan |
 
-- Android
+## Features
 
-## Android Package Identifier
+- Email registration, sign-in, sign-out and session restore
+- Newest-first feed with paging, pull to refresh, search, and tag and budget filters
+- Explore map with a marker per spot, sharing the feed's filters
+- Create a spot: pin on the map or GPS, camera or gallery photo, caption, tags, budget, review, publish
+- Like, save and comment; edit and delete your own spots; delete your own comments
+- Profile with photo, bio, stats and your spots; a private Saved list
 
-See the `applicationId` in `android/app/build.gradle` or `android/app/build.gradle.kts`.
+What is missing or unverified is listed under [Known limitations](#known-limitations).
+
+## Platforms
+
+| Platform | State |
+| --- | --- |
+| Android | Supported. Built and run on an Android 16 emulator; see the [acceptance checklist](docs/acceptance-checklist.md) for what was exercised. |
+| iOS | **Not built, not run, and no IPA exists.** See [iOS](#ios). |
+
+App name `outspot`, version `1.0.0+1` (from `pubspec.yaml`), Android application ID `com.outspot.app`.
 
 ## Setup
 
-From the repository root:
+You need:
+
+- Flutter stable. CI uses 3.32.x (Dart 3.8), and `pubspec.lock` matches it. Newer versions work but rewrite SDK-pinned lines in `pubspec.lock`; do not commit those.
+- Android Studio or the Android SDK command-line tools, JDK 17, and an emulator or a device with USB debugging.
+- For the real backend, a Supabase project and the [Supabase CLI](https://supabase.com/docs/guides/cli).
 
 ```bash
+git clone https://github.com/0x3mr/outspot.git
+cd outspot
 flutter pub get
+flutter doctor
 ```
 
-## Run
-
-For local UI work without a Supabase project, explicitly enable the sample-data preview:
+### Run without a backend
 
 ```bash
 flutter run --dart-define=OUTSPOT_PREVIEW=true
 ```
 
-For the Supabase app, copy `supabase_config.example.json` to the ignored `supabase_config.json`, fill in the project URL and publishable key, then run:
+Preview mode uses in-memory sample data. Everything works for the session but is lost on restart, and photos are not uploaded, so a published spot or new profile photo shows its placeholder.
 
-```bash
-flutter run --dart-define-from-file=supabase_config.json
-```
+### Run with Supabase
 
-Without valid configuration or the explicit preview flag, Outspot opens a setup screen with the missing configuration explained.
-
-To target a specific connected device:
-
-```bash
-flutter devices
-flutter run -d <device-id>
-```
-
-## Project Structure
-
-- `lib/main.dart` — application entry point and shared dependency setup.
-- `lib/features/navigation/` — persistent main navigation shell.
-- `lib/app/outspot_app.dart` — the single `MaterialApp` shell and app-wide theme.
-- `lib/core/navigation/app_routes.dart` — central route-name and route-title registry.
-- `lib/core/navigation/app_router.dart` — the only named-route factory.
-- `lib/core/theme/` — shared color, typography, and spacing tokens.
-- `lib/core/widgets/` — reusable buttons, form fields, tags, cards, loading, empty, and error states.
-- `lib/models/` — shared `Spot`, `Profile`, and `Comment` models.
-- `lib/data/repositories/` — repository contract, mock implementation, and shared spot provider.
-- `lib/data/fixtures/` — local sample data used during development and testing.
-- `lib/features/auth/` — authentication screens and shared `AuthValidators`.
-- `lib/features/feed/` — feed screen and spot-card/list widgets.
-- `lib/features/explore/` — explore screen and map-marker preview widget.
-- `lib/features/create_spot/` — create-spot screen and behavior.
-- `lib/features/profile/` — profile and edit-profile screens, profile view and avatar widgets.
-- `lib/features/saved/` — Saved Places screen.
-- `lib/features/spot_detail/` — spot-detail screen and widget.
-- `lib/features/shared/` — temporary feature placeholders used while screens are built.
-- `test/` — automated unit, widget, and application tests.
-- `docs/` — project concept and milestone plan (`phase-1-concept.md`) and app screenshots.
-
-`OutspotApp` is the only app shell; register named screens in `AppRoutes` and resolve them in `AppRouter`. Login and registration routes sit outside the main shell. The local preview offers entry into Feed, Explore, Create, Saved, and Profile without a backend session. Create begins at location selection on the map (move the pin or center on the current location), continues to a validated details form with a camera or gallery photo, tags, and a budget, and ends at a review step that uploads the photo and publishes the spot.
-
-The main shell preserves Feed, Explore, Saved, and Profile tab state while switching destinations. Its centered Create action pushes the location-first flow, so Back returns to the prior tab. Spot cards open the matching detail route.
-
-Repository-backed screens should handle loading, empty, error, and data states with `AppLoadingIndicator`, `AppEmptyState`, and `AppErrorState`. Forms should use `AppTextField` validation and `AppSubmitButton` for disabled/submitting feedback. Feed and Saved exercise these states with the mock repository.
-
-Shared controls live in `lib/core/widgets/`: `AppButton`, `AppTextField`, `AppTagChip`, `SpotCardShell`, page padding, and common state widgets. `AppTheme` and `AppSpacing` are the source for shared type, color, and spacing decisions. Feature screens live in their respective `lib/features/<feature>/screens/` folders. Authentication and spot data use Supabase when configured; with the explicit preview flag and no credentials, the app uses in-memory preview repositories.
-
-## Phase 1 Screens
-
-| Welcome | Create account | Feed | Spot detail | Explore |
-| --- | --- | --- | --- | --- |
-| ![Welcome](docs/screenshots/01-welcome.jpg) | ![Create account validation](docs/screenshots/02-register-validation.jpg) | ![Feed](docs/screenshots/03-feed.jpg) | ![Spot detail](docs/screenshots/04-spot-detail.jpg) | ![Explore map](docs/screenshots/05-explore.jpg) |
-
-| Choose location | Spot details | Saved | Profile | Edit profile |
-| --- | --- | --- | --- | --- |
-| ![Choose location](docs/screenshots/06-create-location.jpg) | ![Spot details form](docs/screenshots/07-create-details.jpg) | ![Saved places](docs/screenshots/08-saved.jpg) | ![Profile](docs/screenshots/09-profile.jpg) | ![Edit profile](docs/screenshots/10-edit-profile.jpg) |
-
-The screenshots above are from Phase 1; the screens keep the same layout in Phase 2.
-
-### Week 8 demo path
-
-Run against Supabase (`--dart-define-from-file=supabase_config.json`) with two accounts, **A** and **B**, where A has already posted a few spots:
-
-1. Sign in as **B**. The feed loads A's spots newest first; pull to refresh.
-2. Type a word from a caption in the search bar, then open **Filters** and pick a tag and a budget. Switch to **Explore**: the map shows the same results. **Clear all**.
-3. Tap a marker, open the spot, then like, save, and comment. Open **Saved** to see it there.
-4. Tap **+**: center on the current location, move the pin, confirm; take a photo, pick tags and a budget, review, and publish. The spot appears at the top of the feed and as a marker.
-5. On **Profile**, the new spot is listed with the post count. Edit the display name and bio, and save.
-6. Force-stop and relaunch: the session, the new spot, the like, save, comment, and profile edits are all still there.
-
-### Preview mode
-
-With `OUTSPOT_PREVIEW=true` and no Supabase configuration, the app runs on in-memory data. Accounts, spots, likes, saves, comments, and profile edits work for the session but are lost when the app restarts; photos are not uploaded.
-
-## Supabase setup
-
-1. Install the [Supabase CLI](https://supabase.com/docs/guides/cli) and create a Supabase project.
-2. Link this repository to the project and apply the checked-in database migration:
+1. Create a Supabase project, then apply the migrations. `db push` runs them in file-name order:
 
    ```bash
    supabase link --project-ref <project-ref>
    supabase db push
    ```
 
-3. Copy `supabase_config.example.json` to the ignored `supabase_config.json`, then enter the project URL and **publishable** key from the Supabase Connect panel. Run the app with:
+   | Order | Migration | Adds |
+   | --- | --- | --- |
+   | 1 | `202611280001_phase2_foundation.sql` | Tables, row-level security, grants, the `spot-images` and `avatars` buckets |
+   | 2 | `202612040001_spot_vocabulary_values.sql` | Rewrites old tag and budget labels to stable values |
+   | 3 | `202612170001_write_integrity.sql` | Content, coordinate and image-owner checks |
+   | 4 | `202612170002_retry_keys.sql` | Retry keys, so a repeated publish or comment cannot post twice |
+
+2. Copy `supabase_config.example.json` to `supabase_config.json` (git-ignored) and enter the project URL and **publishable** key from the Connect panel. Never use a secret or service-role key in the app.
+3. In **Authentication → URL Configuration → Redirect URLs**, add `com.outspot.app://login-callback`. Email confirmation links return to the app through it. Whether confirmation is required is set in the project's Auth settings.
+4. Run the app:
 
    ```bash
    flutter run --dart-define-from-file=supabase_config.json
    ```
 
-The app uses only the client-safe publishable key. Never put a secret or service-role key in Flutter code or build arguments. The migration creates profiles, spots, likes, saves, comments, row-level security policies, and the `spot-images` and `avatars` buckets. It does not create a Supabase project or store project credentials.
+Without a valid configuration or the preview flag, the app opens a screen that explains what is missing.
 
-The Supabase Free plan currently includes two active projects, 500 MB database size per project, 1 GB file storage, 5 GB egress, and 50,000 monthly active users. Free projects may pause after a week of low activity. These quotas are enough for the course prototype; no paid add-ons are selected. Recheck limits before relying on the service for production because plan terms can change. See [Supabase billing](https://supabase.com/docs/guides/platform/billing-on-supabase), [pricing](https://supabase.com/pricing), and [project pausing](https://supabase.com/docs/guides/platform/free-project-pausing).
-
-Email confirmation is controlled by the Supabase project's Auth settings. The app returns confirmation links to `com.example.outspot://login-callback`. Add that URL to the project's Auth redirect allow list; Android is configured to open it. The application ID and redirect scheme are still the starter project's `com.example.outspot` and should be changed together before release.
-
-### Release configuration check
-
-Compare the project ref and publishable key with the intended project's Connect panel. Run the following from the repository root, substituting that ref. The check rejects extra defines, preview mode, other URLs and non-publishable key formats before compilation. A key's prefix alone cannot confirm project membership. Verify sign-in and a test write on the intended project.
+## Test
 
 ```bash
-dart tool/check_release.dart <project-ref> && flutter build apk --release --dart-define-from-file=supabase_config.json
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+```
+
+GitHub Actions runs the same three checks on pull requests to `main`. `ClientException ... status 400` lines in the test output are expected: Flutter tests block network images and map tiles.
+
+To test the SQL policies, run `bash supabase/tests/run_local.sh` with the PostgreSQL tools on `PATH`. It uses a temporary local cluster.
+
+## Build a release APK
+
+```bash
+dart tool/check_release.dart <project-ref>
+flutter build apk --release --dart-define-from-file=supabase_config.json
+```
+
+The first command must succeed before you build. It rejects preview mode, extra defines, another project's URL and keys that are not publishable. It cannot tell whether a key belongs to the project, so check sign-in and one write on the built app.
+
+The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. Install it with `adb install -r <apk>`. It is a build artifact: attach it to a GitHub release or the course submission instead of committing it.
+
+**Signing.** Without `android/key.properties` the release is signed with your machine's debug key. That is enough to install and demo, but an update signed on another machine will not install over it, and app stores reject it. To use a private key, create one and keep it and its passwords out of Git:
+
+```bash
+keytool -genkey -v -keystore outspot.jks -keyalg RSA -keysize 2048 -validity 10000 -alias outspot
+```
+
+```properties
+# android/key.properties (git-ignored; storeFile is relative to android/)
+storeFile=../outspot.jks
+storePassword=<store password>
+keyAlias=outspot
+keyPassword=<key password>
+```
+
+**Icon and splash.** The launcher icon and splash are a temporary mark. To replace them, edit `ic_launcher_foreground.xml`, `ic_launcher_background.xml` and `splash_logo.xml` in `android/app/src/main/res/drawable/`, and the `mipmap-*/ic_launcher.png` files used before Android 8.
+
+**Credential check.** Before a release, look for secrets in the history and review matches privately:
+
+```bash
 git log --all --name-only --format= -i -G 'service.role|sb_secret_|eyJ[A-Za-z0-9_-]{15}|gh[pousr]_|github_pat_|PRIVATE KEY|(password|token|secret|api_key)\s*[:=]|postgres(ql)?://'
 git log --all --name-only --format= | sort -u | grep -Ei '(\.env|\.pem|\.jks|key.properties|supabase_config.*json|keystore)'
 ```
 
-Review matches privately, including deleted files. If a privileged credential leaks, revoke or rotate it immediately in the issuing service, update server secrets, audit usage, remove it from builds and coordinate history cleanup with maintainers. Never put a replacement in the app. The current release variant uses debug signing for local course testing. Use a dedicated signing key before distribution.
+If a privileged credential leaks, revoke or rotate it in the issuing service first, then remove it from builds and coordinate history cleanup with the maintainers.
 
-### Database access rules
+### iOS
+
+The Dart code has no Android-only features, but the repository has no `ios/` folder and nobody has built or run the app on iOS. Building needs macOS with Xcode. On a Mac:
+
+1. Run `flutter create --platforms=ios --org com.outspot .` and set the bundle identifier to `com.outspot.app`.
+2. In `ios/Runner/Info.plist`, add `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` and `NSLocationWhenInUseUsageDescription`, and register the URL scheme `com.outspot.app`.
+3. Run the app and go through the [acceptance checklist](docs/acceptance-checklist.md). Sign-in, the confirmation link, camera, gallery, location, map tiles and photo upload are all unverified on iOS.
+
+## Project structure
+
+```
+lib/
+  main.dart            Startup: picks Supabase or preview repositories, sets up providers
+  app/                 MaterialApp shell and the configuration error screen
+  core/                Theme, navigation, configuration, photo picker, shared widgets
+  models/              Spot, Profile, Comment, filters, validation, tag/budget vocabulary
+  data/repositories/   Repository contracts, Supabase and mock versions, providers
+  data/fixtures/       Sample data for preview and tests
+  features/            One folder per feature: auth, feed, explore, search,
+                       create_spot, spot_detail, saved, profile, navigation
+supabase/migrations/   Database schema, policies and storage rules
+supabase/tests/        SQL tests for policies and constraints
+test/                  Unit and widget tests
+tool/                  Release configuration check
+```
+
+Screens read state from `SpotProvider` and `AuthProvider`, which call `SpotRepository` and `AuthRepository`. Each repository has a Supabase and an in-memory version.
+
+## Models, repositories and routes
+
+Supabase access stays behind repositories and Provider state, so widgets never depend on the storage implementation.
+
+**Models** (`lib/models/`)
+
+| Model | Fields |
+| --- | --- |
+| `Profile` | `id`, `username`, `displayName?`, `avatarUrl?`, `bio?`, `joinedAt?` |
+| `Spot` | `id`, `author` (`Profile`), `caption`, `createdAt`, `placeName?`, `latitude?`, `longitude?`, `photoReference?`, `tags`, `budgetLabel?`, `likeCount?` |
+| `Comment` | `id`, `spotId`, `author` (`Profile`), `text`, `createdAt` |
+
+**Repository** (`SpotRepository`): `listSpots` (newest first, keyset pages, optional `SpotFilter`), `listSpotsByAuthor` (one user's newest 100 spots for Profile), `getSpot`, `uploadSpotPhoto`, `deleteSpotPhoto`, `createSpot`, `editSpot`, `deleteSpot` (fails if no row was deleted), `isSpotLiked`, `likeSpot`, `unlikeSpot`, `isSpotSaved`, `saveSpot`, `unsaveSpot`, `listSavedSpots` (newest 100), `listComments` (latest 100), `addComment`, `deleteComment`. `SpotProvider` exposes the loaded feed and filter to widgets; its `savedRevision` and `postsRevision` counters tell Saved and Profile to reload after a change.
+
+`AuthRepository` covers accounts, the profile row and `uploadAvatar`/`deleteAvatar`. `AuthProvider.updateProfile(profile, photo:)` uploads a new photo first, saves the row, then removes whichever file is no longer used. If the save fails it checks the stored row before removing the upload, because only the response may have been lost. If that check fails too, it keeps the upload.
+
+**Tags, budgets, and search:** `SpotVocabulary` (`lib/models/spot_vocabulary.dart`) is the only list of tags and budgets. Records store its stable values (`good_for_studying`, `under_100_egp`); the UI shows its labels. Feed and Explore share one search/filter bar backed by `SpotProvider.filter`, so both show the same results. Active filters appear as removable chips with a Clear all action. When nothing matches, both screens show a no-match state with Clear filters, kept separate from the load-error state. A spot matches when it has every selected tag, the selected budget, and the search text in its caption or place name (case-insensitive substring; punctuation is ignored). Filtering runs in the Supabase query, so it covers all records, not just the loaded page. Values saved before the vocabulary that the `202612040001` migration could not map are shown as stored but don't match any filter.
+
+**Routes** (`AppRoutes`)
+
+| Route | Screen | Argument |
+| --- | --- | --- |
+| `/login` | Welcome (initial route) | — |
+| `/sign-in`, `/register` | Auth form | — |
+| `/`, `/explore`, `/saved`, `/profile` | Main shell on that tab | — |
+| `/create` → `/create/details` → `/create/review` | Create-a-spot flow | `CreateSpotReviewArgs` for review |
+| `/spot-detail` | Spot detail | `Spot` |
+| `/profile/edit` | Edit profile; saves, then pops the saved `Profile` (stays open with the edits if saving fails) | `Profile` |
+
+## Backend
+
+### Access rules
 
 RLS and column grants apply together. Authenticated writes check the owner against `auth.uid()`. Clients cannot change ownership or creation times.
 
@@ -155,42 +205,38 @@ Run `psql -X -v ON_ERROR_STOP=1 -f supabase/tests/access.sql` against an isolate
 
 ### Write integrity and storage
 
-Apply `202612170002_retry_keys.sql` after the integrity migration before running this client. Spot and comment submissions use a unique per-author draft key. On an uncertain publish result, retry from the same review screen to reuse the photo and recover the existing row. Leaving that screen or restarting discards the retry key. Check the feed before creating another draft.
+`202612170002_retry_keys.sql` is required by this client. Spot and comment submissions use a unique per-author draft key. On an uncertain publish result, retry from the same review screen to reuse the photo and recover the existing row. Leaving that screen or restarting discards the retry key. Check the feed before creating another draft.
 
-Apply `202612170001_write_integrity.sql` after the vocabulary migration with `supabase db push`. Existing rows remain readable. Before validating the new constraints, review older rows with incomplete coordinates, long captions or nonstandard image URLs with their owners. Such rows may require correction before edits.
+With `202612170001_write_integrity.sql`, existing rows remain readable. Before validating the new constraints, review older rows with incomplete coordinates, long captions or nonstandard image URLs with their owners. Such rows may require correction before edits.
 
 Both buckets allow public downloads. Only the authenticated user's UUID folder permits metadata reads, uploads, replacements and removal. The database checks URL shape and owner path. It cannot establish that the host belongs to the configured project or that a file exists. The client checks the configured bucket URL before creating a spot or removing a photo. Storage cleanup after deletion or failed publication is best effort. Check for orphan files after interrupted requests.
 
 Run `bash supabase/tests/run_local.sh` with PostgreSQL tools on PATH to test both SQL suites in a temporary, socket-only cluster with simulated Auth and Storage tables. Use `integrity.sql` only in this fixture. It exercises metadata writes directly. On Supabase use the Storage API with two test accounts to confirm public download, owner replacement and removal, and rejection of writes to the other account's path in each bucket.
 
-## Phase 2 Contract
+## Services and limits
 
-The `Profile`, `Spot`, `Comment`, route names, and `SpotRepository` contract are carried forward from Phase 1. Supabase access stays behind repositories and Provider state; auth and profile screens now call the auth provider for real account actions.
-
-**Models** (`lib/models/`)
-
-| Model | Fields |
-| --- | --- |
-| `Profile` | `id`, `username`, `displayName?`, `avatarUrl?`, `bio?`, `joinedAt?` |
-| `Spot` | `id`, `author` (`Profile`), `caption`, `createdAt`, `placeName?`, `latitude?`, `longitude?`, `photoReference?`, `tags`, `budgetLabel?`, `likeCount?` |
-| `Comment` | `id`, `spotId`, `author` (`Profile`), `text`, `createdAt` |
-
-**Repository** (`SpotRepository`): `listSpots` (newest first, keyset pages, optional `SpotFilter`), `listSpotsByAuthor` (all of one user's spots for Profile), `getSpot`, `uploadSpotPhoto`, `deleteSpotPhoto`, `createSpot`, `editSpot`, `deleteSpot` (fails if no row was deleted), `isSpotLiked`, `likeSpot`, `unlikeSpot`, `isSpotSaved`, `saveSpot`, `unsaveSpot`, `listSavedSpots` (newest first), `listComments`, `addComment`, `deleteComment`. `SpotProvider` exposes the loaded feed and filter to widgets; its `savedRevision` and `postsRevision` counters tell Saved and Profile to reload after a change.
-
-**Tags, budgets, and search:** `SpotVocabulary` (`lib/models/spot_vocabulary.dart`) is the only list of tags and budgets. Records store its stable values (`good_for_studying`, `under_100_egp`); the UI shows its labels. Feed and Explore share one search/filter bar backed by `SpotProvider.filter`, so both show the same results. Active filters appear as removable chips with a Clear all action. When nothing matches, both screens show a no-match state with Clear filters, kept separate from the load-error state. A spot matches when it has every selected tag, the selected budget, and the search text in its caption or place name (case-insensitive substring; punctuation is ignored). Filtering runs in the Supabase query, so it covers all records, not just the loaded page. Values saved before the vocabulary that the `202612040001` migration could not map are shown as stored but don't match any filter.
-
-**Routes** (`AppRoutes`)
-
-| Route | Screen | Argument |
+| Service | Used for | Limits to know |
 | --- | --- | --- |
-| `/login` | Welcome (initial route) | — |
-| `/sign-in`, `/register` | Auth form | — |
-| `/`, `/explore`, `/saved`, `/profile` | Main shell on that tab | — |
-| `/create` → `/create/details` → `/create/review` | Create-a-spot flow | `CreateSpotReviewArgs` for review |
-| `/spot-detail` | Spot detail | `Spot` |
-| `/profile/edit` | Edit profile; saves, then pops the saved `Profile` (stays open with the edits if saving fails) | `Profile` |
+| Supabase Free | Accounts, database, photos | 2 active projects, 500 MB database, 1 GB files, 5 GB egress, 50,000 monthly users. Projects pause after about a week without activity. No paid add-on is used. Recheck [pricing](https://supabase.com/pricing) and [pausing](https://supabase.com/docs/guides/platform/free-project-pausing); terms change. |
+| OpenStreetMap standard tiles | Map images | Free and best-effort, under the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). |
 
-**Owner boundaries:** unchanged; see the workstream table below.
+For map tiles the app uses the documented URL, identifies itself as `com.outspot.app`, and always shows `© OpenStreetMap contributors`, linked to the licence. Viewed tiles are cached on the device (about 100 MB, honouring the server's expiry headers). Expired tiles need a connection. There is no offline download or area prefetch, and none may be added while using this server. When tiles fail, a **Retry map tiles** button appears; the pin, coordinates and markers keep working.
+
+**First-release limits.** The feed loads 20 spots at a time. Profile, Saved and a spot's comments load the newest 100 records; beyond that, counts show `100+`. Photos are decoded at screen width and kept in memory only, so they download again after a restart. Tabs load the first time they are opened.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| "Supabase is not configured" screen | Pass `--dart-define-from-file=supabase_config.json` or the preview flag. |
+| Everything fails to load, or `Failed host lookup` | The Supabase project is probably paused. Open its dashboard and resume it, then wait a few minutes. |
+| Publishing fails, or an error mentions `request_key` | A migration is missing. Run `supabase db push`. |
+| Confirmation email opens a web page instead of the app | Add `com.outspot.app://login-callback` to the project's redirect URLs. |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed copy was signed with another key. Uninstall it first. |
+| An older "outspot" stays installed beside the new one | It used the previous ID. Run `adb uninstall com.example.outspot`. |
+| "Could not get your location" although permission is granted | Accept Google's location accuracy prompt. On an emulator, also set a point in **Extended controls → Location**. Or move the pin by hand. |
+| Long `this and base files have different roots` traces while building on Windows | The project and the pub cache are on different drives. Kotlin falls back to a slower compile and the build continues. |
+| `pubspec.lock` changes after `flutter pub get` | Your Flutter is newer than CI's. Run `git restore pubspec.lock` before committing. |
 
 ## Architecture and Integration Rules
 
@@ -215,84 +261,12 @@ Each workstream has one default owner at a time. The team maps the contributor s
 
 For handoff, the current owner opens a focused PR with the related task, changed shared files, route/repository integration points, and test evidence. The next owner takes over after review and records the new owner on the project board. Avoid concurrent edits to the integration coordinator's shared files; coordinate those changes in the team channel first.
 
-## Phase 2 Acceptance Checklist
+## Known limitations
 
-Run on a real Android build against the Supabase project (`--dart-define-from-file=supabase_config.json`), starting from a clean install or cleared app data. Use two accounts, **A** and **B**. Record each case as pass/fail; file every failure with the screen, account, and exact steps.
-
-**Core journey (P2-08.1)**
-
-1. Register A; confirm the email if the project requires it, then sign in. Invalid credentials show a message and no crash.
-2. Feed loads newest first; pull to refresh works; **Load more spots** appears only when there are more.
-3. Explore shows a marker for every spot with coordinates; tapping a marker opens its preview, then its detail.
-4. As A, tap **+**: center on the current location (allow the permission), move the pin, and confirm.
-5. Take a photo with the camera, then replace it from the gallery; pick two tags and a budget; preview; publish once.
-6. The new spot appears at the top of Feed and as a marker at the chosen point, with its photo, tags, and budget.
-7. Filters: pick a tag, then a tag plus a budget, then search a word from the caption; Feed and Explore show the same results. Clear all restores everything; a term with no match shows **No matching spots**.
-8. Sign out, register B. B sees A's spot, likes it, saves it, and comments; the like count, Saved list, and comment persist after leaving and reopening the spot.
-9. B edits the profile (display name, bio); the change shows on Profile and on B's comments.
-10. B cannot edit or delete A's spot. Back as A: edit the spot's caption, tags, and budget, then delete it; it disappears from Feed, Explore, and Saved.
-11. Force-stop and relaunch: the session, B's like/save/comment, and profile edits are still there.
-
-**Failure and recovery cases (P2-08.2)**
-
-| Case | Expected |
-| --- | --- |
-| Deny location permission | Pin stays on the default point; manual placement still works; a message explains it. |
-| Cancel camera or gallery | Form fields stay as typed; no photo is attached. |
-| Tap **Publish** repeatedly | Exactly one spot is created. |
-| No internet on Feed/Explore/Saved/Profile | Error state with **Try again**, not an empty list; retry recovers once online. If the feed already shows spots, they stay and a **Could not update spots** banner offers **Retry**. |
-| No internet while publishing | Clear error; no spot or orphaned photo left behind; retry works. |
-| No internet while liking/saving/commenting | Error message; the UI does not keep showing an unsaved like, save, or comment. |
-| Filters with no match vs. no internet | **No matching spots** vs. **Something went wrong**: two different states. |
-| Expired session (sign out on another device or revoke) | The next action asks the user to sign in again; nothing is reported as saved. |
-| Empty feed (no spots) | **No spots yet** empty state; pull to refresh still works. |
-
-### Phase 3 regression record (#68)
-
-2026-12-17 · Codex · Outspot 1.0.0+1 · Flutter 3.47.7 on Linux · headless, no release APK. Formatting and analysis passed, 144 tests passed with `flutter test --no-pub --concurrency=1`, and both isolated PostgreSQL suites passed. No live Auth, Storage, GPS, tile delivery or device persistence was exercised.
-
-P3-03 widget checks passed at 320×568 and 430×932 logical pixels with 160% text and simulated keyboard insets. On Android, repeat sign-in, registration, profile editing, caption and comment entry with a real keyboard. Check that the submit controls and validation messages remain reachable.
-
-Use the numbered core journey and recovery cases above on the merged Android release candidate after #70, #71, #72 and #75. Record date, tester, device, version, commit and pass/fail per row. Run restart checks **before** deleting the spot, then verify deletion after another restart. Link any failure to reproduction steps.
-
-| README case | Headless coverage that passed | Android RC |
-| --- | --- | --- |
-| 1 | Registration validation, rejected sign-in and retry | Pending email confirmation and real session |
-| 2 | Feed loading, ordering, refresh and paging | Pending live paging |
-| 3 | Marker placement and detail routing | Pending tiles and marker tap |
-| 4 | Location timeout and pin validation | Pending GPS and manual pin confirmation |
-| 5 | Picker fixture, options, review and double-submit guard | Pending camera, gallery and upload |
-| 6 | Created spot and matching marker coordinates | Pending shared photo and data |
-| 7 | Combined filters, no match and reset | Pending backend results |
-| 8 | Like, save, comment and retry | Pending two accounts and persistence |
-| 9 | Profile editing and comment attribution | Pending live propagation |
-| 10 | Owner controls, edit, cancel, delete and SQL cascades | Pending live deletion and object cleanup |
-| 11 | In-memory state only | Pending force-stop and restart |
-| Deny location | Simulated denial, permanent block, disabled services, settings retry and manual drag/confirm | Pending Android settings round trip |
-| Cancel picker | Camera denial, gallery fallback and cancelled retake preserve draft | Pending native camera and picker |
-| Repeat publish | Single submission and SQL retry keys | Pending live row count |
-| Offline screens | Feed, map, Saved and Profile errors, selective tile retry and bookmark sync | Pending actual tile recovery without zoom |
-| Offline publish | Cleanup on rejection and reuse of upload after lost response | Pending orphan check |
-| Offline interactions | Counts and draft retained, successful retry | Pending network interruption |
-| Filters offline | Error distinct from no match | Pending live queries |
-| Expired session | Protected screens tested | Pending token expiry and revocation |
-| Empty feed | Empty state and pull to refresh | Pending isolated empty project |
-
-## Known Limitations
-
-- **Database migration:** `supabase/migrations/202612040001_spot_vocabulary_values.sql` rewrites old tag and budget labels to vocabulary values. Run `supabase db push` on the shared project before the demo; until then, older spots keep their labels and don't match filters.
-- **Profile photo:** **Change photo** on Edit profile still shows a placeholder message; avatar uploads are not implemented yet (the `avatars` bucket exists).
-- **Expired sessions:** a revoked session (for example, signed out on another device) keeps working until its access token expires, up to an hour. When the refresh then fails, the app signs out: the current screen stays open, the next action that needs an account opens **Sign in**, and a relaunch starts signed out. Nothing is reported as saved.
-- **Like counts** on feed cards refresh with the feed; another user's new likes appear after a pull to refresh.
-- **Release identity:** the application ID and auth redirect scheme are still `com.example.outspot`.
-- **Hosting:** a Supabase Free project pauses after a week of low activity; open the dashboard to resume it before a demo.
-
-## Quality Checks
-
-Run before opening a pull request:
-
-```bash
-dart format --output=none --set-exit-if-changed lib test
-flutter analyze
-flutter test
-```
+- **iOS** is not built or verified; see [iOS](#ios).
+- **Release sign-off:** the release candidate has not been checked against the live backend. The open rows are in the [acceptance checklist](docs/acceptance-checklist.md).
+- **Sharing:** the **Share** button on a spot only shows a notice.
+- **Expired sessions:** a session revoked elsewhere keeps working until its access token expires, up to an hour. When the refresh then fails, the app signs out: the current screen stays open, the next action that needs an account opens **Sign in**, and a relaunch starts signed out. Nothing is reported as saved.
+- **Like counts** on feed cards refresh with the feed; other people's new likes appear after a pull to refresh.
+- **Photo cleanup** is best effort. A request interrupted at the wrong moment can leave an unused file in storage.
+- **Old records:** tags or budgets that migration 2 could not map are shown as stored but match no filter.

@@ -4,6 +4,14 @@ import '../../models/comment.dart';
 import '../../models/spot.dart';
 import '../../models/spot_filter.dart';
 
+/// The most records that Profile, Saved and a spot's comments load at once.
+/// The feed pages instead.
+const maxListedRecords = 100;
+
+/// [loaded] as text, with a `+` when the list was cut at [maxListedRecords].
+String cappedCount(int loaded) =>
+    loaded < maxListedRecords ? '$loaded' : '$maxListedRecords+';
+
 abstract class SpotRepository {
   /// Newest first. [filter] narrows results on the backend; pages from
   /// [before] use the same filter.
@@ -13,7 +21,8 @@ abstract class SpotRepository {
     SpotFilter filter = SpotFilter.none,
   });
 
-  /// Every spot by [authorId], newest first, regardless of the feed filter.
+  /// The newest [maxListedRecords] spots by [authorId], regardless of the feed
+  /// filter.
   Future<List<Spot>> listSpotsByAuthor(String authorId);
 
   Future<Spot?> getSpot(String id);
@@ -43,8 +52,10 @@ abstract class SpotRepository {
 
   Future<void> unsaveSpot(String id);
 
+  /// The newest [maxListedRecords] spots that the signed-in user saved.
   Future<List<Spot>> listSavedSpots();
 
+  /// The latest [maxListedRecords] comments, oldest first.
   Future<List<Comment>> listComments(String spotId);
 
   Future<Comment> addComment(Comment comment);

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../data/fixtures/sample_data.dart';
 import '../../models/profile.dart';
 import 'auth_repository.dart';
@@ -54,6 +56,17 @@ class MockAuthRepository implements AuthRepository {
     _profile = profile;
     return profile;
   }
+
+  @override
+  Future<String> uploadAvatar({
+    required Uint8List bytes,
+    required String fileName,
+  }) async =>
+      'https://mock.outspot.local/avatars/'
+      '${DateTime.now().microsecondsSinceEpoch}_$fileName';
+
+  @override
+  Future<void> deleteAvatar(String avatarUrl) async {}
 
   @override
   Future<void> signOut() async {

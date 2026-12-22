@@ -57,7 +57,7 @@ class _FeedScreenState extends State<FeedScreen> {
               0,
             ),
             child: _RefreshErrorBanner(
-              onRetry: () => context.read<SpotProvider>().loadSpots(),
+              onRetry: () => context.read<SpotProvider>().refresh(),
             ),
           ),
         Expanded(child: _buildResults(context, provider)),
@@ -72,7 +72,7 @@ class _FeedScreenState extends State<FeedScreen> {
     if (provider.error != null && provider.spots.isEmpty) {
       return AppErrorState(
         message: 'Your spots could not be loaded.',
-        onRetry: () => context.read<SpotProvider>().loadSpots(),
+        onRetry: () => context.read<SpotProvider>().refresh(),
       );
     }
     if (provider.spots.isEmpty && !provider.filter.isEmpty) {
@@ -90,7 +90,7 @@ class _FeedScreenState extends State<FeedScreen> {
       spots: provider.spots,
       hasMore: provider.hasMore,
       isLoadingMore: provider.isLoadingMore,
-      onRefresh: () => context.read<SpotProvider>().loadSpots(),
+      onRefresh: () => context.read<SpotProvider>().refresh(),
       onLoadMore: () => context.read<SpotProvider>().loadMoreSpots(),
     );
   }

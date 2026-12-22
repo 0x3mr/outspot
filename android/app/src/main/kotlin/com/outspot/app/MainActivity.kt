@@ -1,4 +1,4 @@
-package com.example.outspot
+package com.outspot.app
 
 import io.flutter.embedding.android.FlutterActivity
 

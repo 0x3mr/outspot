@@ -128,4 +128,66 @@ void main() {
     ];
     await expectLater(repository.deleteComment('comment-1'), completes);
   });
+
+  test('every list request is bounded', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final requests = <Uri>[];
+    server.listen((request) async {
+      requests.add(request.uri);
+      final rows = request.uri.path.endsWith('/comments')
+          ? [
+              for (final hour in [2, 1])
+                {
+                  'id': 'c$hour',
+                  'spot_id': 's',
+                  'text': 'hi',
+                  'created_at': '2026-12-17T0$hour:00:00Z',
+                  'author': sampleProfile.toMap(),
+                },
+            ]
+          : const <Object>[];
+      request.response
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode(rows));
+      await request.response.close();
+    });
+    final client = SupabaseClient(
+      'http://127.0.0.1:${server.port}',
+      'fixture',
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    addTearDown(() async {
+      await client.dispose();
+      await server.close(force: true);
+    });
+    await client.auth.setInitialSession(
+      jsonEncode({
+        'access_token': 'fixture',
+        'token_type': 'bearer',
+        'user': {
+          'id': 'user-1',
+          'aud': 'authenticated',
+          'created_at': '2026-12-17T00:00:00Z',
+        },
+      }),
+    );
+    final repository = SupabaseSpotRepository(client);
+    await repository.listSpots();
+    await repository.listSpotsByAuthor('user-1');
+    await repository.listSavedSpots();
+    final comments = await repository.listComments('s');
+
+    expect(requests.map((uri) => uri.queryParameters['limit']), [
+      '20',
+      '100',
+      '100',
+      '100',
+    ]);
+    final saved = requests[2].queryParameters;
+    expect(saved['select'], contains('saved_spots!inner(spot_id)'));
+    expect(saved['saved_spots.user_id'], 'eq.user-1');
+    // The latest comments are fetched, then shown oldest first.
+    expect(requests[3].queryParameters['order'], startsWith('created_at.desc'));
+    expect(comments.map((comment) => comment.id), ['c1', 'c2']);
+  });
 }

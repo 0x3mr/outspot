@@ -30,6 +30,10 @@ class MainNavigationShell extends StatefulWidget {
 class _MainNavigationShellState extends State<MainNavigationShell> {
   late int _selectedIndex;
 
+  /// Tabs are built on first visit, then kept. Unopened tabs load neither
+  /// records nor map tiles.
+  final _visited = <int>{};
+
   static const _tabRoutes = [
     AppRoutes.feed,
     AppRoutes.explore,
@@ -47,12 +51,19 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   void initState() {
     super.initState();
     _selectedIndex = widget.initialIndex.clamp(0, _pages.length - 1);
+    _visited.add(_selectedIndex);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(AppRoutes.titles[_tabRoutes[_selectedIndex]]!)),
-    body: IndexedStack(index: _selectedIndex, children: _pages),
+    body: IndexedStack(
+      index: _selectedIndex,
+      children: [
+        for (final (index, page) in _pages.indexed)
+          _visited.contains(index) ? page : const SizedBox.shrink(),
+      ],
+    ),
     floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
     floatingActionButton: Container(
       width: 58,
@@ -144,7 +155,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   void _selectTab(int index) {
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _selectedIndex = index);
+    setState(() {
+      _selectedIndex = index;
+      _visited.add(index);
+    });
   }
 }
 
