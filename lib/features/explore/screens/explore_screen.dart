@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/osm_attribution.dart';
 import '../../../core/widgets/recoverable_tiles.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/fixtures/sample_data.dart';
@@ -109,7 +110,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ? 'Could not load map spots'
                 : 'Could not refresh map spots',
             actionLabel: 'Retry',
-            onAction: provider?.loadSpots,
+            onAction: provider?.refresh,
           )
         : isLoading && mappableSpots.isEmpty
         ? const _MapStatusChip(
@@ -169,14 +170,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
             // ── Markers ──
             MarkerLayer(markers: _buildMarkers(mappableSpots, selectedSpot)),
-
-            // ── Attribution (always visible) ──
-            const RichAttributionWidget(
-              alignment: AttributionAlignment.bottomLeft,
-              attributions: [
-                TextSourceAttribution('OpenStreetMap contributors'),
-              ],
-            ),
           ],
         ),
 
@@ -203,27 +196,49 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
         ),
 
-        // ── Re-centre FAB ──
+        // ── Attribution, re-centre button and preview card ──
+        // Stacked in one column so the card pushes the attribution up instead
+        // of covering it, whatever its height.
         Positioned(
-          bottom: selectedSpot != null ? 200 : AppSpacing.xl,
-          right: AppSpacing.md,
-          child: _MapActionButton(
-            icon: Icons.my_location_rounded,
-            tooltip: 'Re-centre map',
-            onPressed: _recentre,
-          ),
-        ),
-
-        // ── Bottom preview card (slides up when a marker is selected) ──
-        AnimatedPositioned(
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeOutCubic,
-          bottom: selectedSpot != null ? 0 : -200,
           left: 0,
           right: 0,
-          child: selectedSpot != null
-              ? _BottomPreviewCard(spot: selectedSpot, onClose: _clearSelection)
-              : const SizedBox.shrink(),
+          bottom: 0,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.sm,
+                  0,
+                  AppSpacing.md,
+                  selectedSpot != null ? AppSpacing.sm : AppSpacing.xl,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Flexible(child: OsmAttribution()),
+                    const Spacer(),
+                    _MapActionButton(
+                      icon: Icons.my_location_rounded,
+                      tooltip: 'Re-centre map',
+                      onPressed: _recentre,
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: selectedSpot != null
+                    ? _BottomPreviewCard(
+                        spot: selectedSpot,
+                        onClose: _clearSelection,
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
+          ),
         ),
       ],
     );

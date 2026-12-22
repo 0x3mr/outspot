@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/navigation/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/osm_attribution.dart';
 import '../../../core/widgets/recoverable_tiles.dart';
 import '../../../models/spot_validation.dart';
 import '../../../core/widgets/permission_settings.dart';
@@ -220,17 +221,15 @@ class _CreateSpotLocationScreenState extends State<CreateSpotLocationScreen> {
                                   });
                                 },
                           ),
-                          children: [
-                            const RecoverableTiles(),
-                            const RichAttributionWidget(
-                              alignment: AttributionAlignment.bottomRight,
-                              attributions: [
-                                TextSourceAttribution(
-                                  'OpenStreetMap contributors',
-                                ),
-                              ],
-                            ),
-                          ],
+                          children: [const RecoverableTiles()],
+                        ),
+
+                        // Top corner: the bottom holds the coordinates and the
+                        // location button.
+                        const Positioned(
+                          top: AppSpacing.xs,
+                          right: AppSpacing.xs,
+                          child: OsmAttribution(),
                         ),
 
                         // 2. Fixed Center Pin (with IgnorePointer so map gestures work)

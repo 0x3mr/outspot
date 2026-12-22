@@ -45,7 +45,7 @@ void main() {
       final markerLayer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
       expect(markerLayer.markers.length, 1);
       expect(find.text('Find a spot nearby'), findsOneWidget);
-      expect(find.byType(RichAttributionWidget), findsOneWidget);
+      expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
     },
   );
 

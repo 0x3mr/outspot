@@ -19,7 +19,15 @@ class _RecoverableTilesState extends State<RecoverableTiles> {
     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     userAgentPackageName: 'com.outspot.app',
     maxZoom: 19,
-    tileProvider: widget.tileProvider,
+    // Viewed tiles are cached on disk as the tile usage policy requires.
+    // No area is downloaded in advance or kept for offline use.
+    tileProvider:
+        widget.tileProvider ??
+        NetworkTileProvider(
+          cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
+            maxCacheSize: 100 * 1000 * 1000,
+          ),
+        ),
     errorTileCallback: (tile, error, stack) {
       if (!mounted) return;
       _failed.removeWhere((t) => t.cancelLoading.isCompleted);
