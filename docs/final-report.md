@@ -1,6 +1,6 @@
 # Outspot: final report
 
-SWAPD 402 Mobile Application Development · Version 1.0.0+1 · 22 December 2026
+SWAPD 402 Mobile Application Development · Version 1.0.0+1 · 23 December 2026
 
 ## 1. Purpose and users
 
@@ -48,7 +48,7 @@ Registration validates each field. A profile has a display name, username, bio a
 | --- | --- | --- |
 | <img src="screenshots/02-register-validation.jpg" width="220" alt="Registration validation"> | <img src="screenshots/09-profile.jpg" width="220" alt="Profile"> | <img src="screenshots/10-edit-profile.jpg" width="220" alt="Edit profile with a new photo"> |
 
-**About these screenshots.** They come from a release build on an Android 16 emulator in preview mode, which uses sample data. Preview mode does not upload photos, so saved spots show a placeholder. The place photo is the emulator's simulated camera. Map tiles are live OpenStreetMap data.
+**About these screenshots.** They come from the release APK on an Android 16 emulator, connected to the live Supabase project with test accounts. The registration screen is the exception: it comes from a preview build of the same release. The photos are a test image and the emulator's simulated camera. Map tiles are live OpenStreetMap data.
 
 ## 3. Technology
 
@@ -91,19 +91,20 @@ The README has the [full access table](../README.md#access-rules).
 | --- | --- |
 | Unit and widget tests | 169 passed, 22 December 2026, Flutter 3.47.8 |
 | Static analysis and format | No issues |
-| SQL policy and constraint suites | Passed 17 December 2026 on an isolated PostgreSQL; not repeated since, and no migration has changed |
-| Two-account run on the live server, emulator | 5 December 2026, debug build of `2a5f915`: every core and failure case passed after two defects were fixed. Paging was not exercised, and the app has changed since |
+| SQL policy and constraint suites | Passed 17 December 2026 on an isolated PostgreSQL. No migration has changed since, and all four are applied to the live project |
+| Two-account run on the live server, earlier build | 5 December 2026, debug build of `2a5f915`: every core and failure case passed after two defects were fixed |
 | Release APK, preview mode, emulator | Main journey passed: register, browse, filter, map, create with camera photo, like, save, comment, edit and delete, profile photo |
-| Release APK, real configuration, emulator | Installs and starts. The server could not be reached, and the app showed errors with a retry instead of crashing |
+| Release APK, live server, two accounts, emulator | 23 December 2026: every case that was run passed, including publishing with photos, sharing data between accounts, restarts, offline recovery and an expired session |
 
 Case-by-case results are in the [acceptance checklist](acceptance-checklist.md).
 
 ## 7. Not verified
 
-These features are implemented, but this release candidate has not been checked for them. Most of the server features passed in the 5 December run on an earlier build ([#58](https://github.com/0x3mr/outspot/issues/58), [#59](https://github.com/0x3mr/outspot/issues/59)):
+These parts are implemented, but were not checked on this release candidate:
 
-- **Anything that needs the live server:** real sign-in and email confirmation, photo upload and display, data shared between two accounts, persistence after a restart, and session expiry. The project's Supabase address did not resolve on 22 December 2026.
-- **Centring on GPS.** Google's location accuracy prompt was declined during the run. The app explained the problem and manual placement worked.
+- **More than 20 spots on the live server.** Paging and the larger map query are covered by widget tests only.
+- **The sign-in form, a wrong password and an empty feed on the live server.** All three passed in the 5 December run on an earlier build ([#58](https://github.com/0x3mr/outspot/issues/58), [#59](https://github.com/0x3mr/outspot/issues/59)).
+- **The email confirmation link.** Confirmation is turned off in the project.
 - **A physical Android phone.** Only an emulator was used.
 - **iOS.** There is no iOS project folder or IPA, and nobody has built the app on a Mac.
 
