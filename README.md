@@ -266,7 +266,7 @@ For handoff, the current owner opens a focused PR with the related task, changed
 ## Known limitations
 
 - **iOS** is not built or verified; see [iOS](#ios).
-- **Release sign-off:** the core journey passed against a live backend on 5 December 2026, but this release candidate, which has changed since, has not been checked against one. The open rows are in the [acceptance checklist](docs/acceptance-checklist.md).
+- **Release sign-off:** the release APK passed a two-account run against the live backend on an emulator on 23 December 2026. Paging past 20 spots, the email confirmation link and a physical phone were not checked. Results are in the [acceptance checklist](docs/acceptance-checklist.md).
 - **Sharing** sends the place name, caption and an OpenStreetMap link. There is no link that opens the spot in the app.
 - **Expired sessions:** a session revoked elsewhere keeps working until its access token expires, up to an hour. When the refresh then fails, the app signs out: the current screen stays open, the next action that needs an account opens **Sign in**, and a relaunch starts signed out. Nothing is reported as saved.
 - **Like counts** on feed cards refresh with the feed; other people's new likes appear after a pull to refresh.

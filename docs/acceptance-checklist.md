@@ -35,7 +35,7 @@ Run on a real Android build against the Supabase project (`--dart-define-from-fi
 
 2026-12-05 · debug APK on an Android emulator · Supabase project `outspot-qa` · two accounts · `main@2a5f915`
 
-All core cases and all recovery cases passed after two fixes (#107, #108). **Load more spots** was not exercised because there were fewer than 20 spots. Results per case are in [#58](https://github.com/0x3mr/outspot/issues/58) and [#59](https://github.com/0x3mr/outspot/issues/59). The app has changed since, so the release candidate still needs its own run.
+All core cases and all recovery cases passed after two fixes (#107, #108). **Load more spots** was not exercised because there were fewer than 20 spots. Results per case are in [#58](https://github.com/0x3mr/outspot/issues/58) and [#59](https://github.com/0x3mr/outspot/issues/59). The app has changed since; the release candidate has [its own run](#release-candidate-live-run-79).
 
 ## Phase 3 regression record (#68)
 
@@ -68,7 +68,40 @@ Use the numbered core journey and recovery cases above on the merged Android rel
 | Expired session | Protected screens tested | Pending token expiry and revocation |
 | Empty feed | Empty state and pull to refresh | Pending isolated empty project |
 
-## Release candidate record (#79)
+## Release candidate live run (#79)
+
+2026-12-23 · Outspot 1.0.0+1 · release APK with the live configuration, app code as of `a2497a2` · Android 16 emulator (1080×2400), driven through adb · Supabase project `outspot-qa` with all four migrations applied · new accounts `qa_charlie` (A) and `qa_delta` (B)
+
+**Every case that was run passed on the live project**, and no app crash or Flutter error appeared in the device logs that were checked.
+
+| Case | Result | Not covered |
+| --- | --- | --- |
+| 1 | Both accounts registered in the app and were signed in | Signing in again through the form; wrong password; email confirmation, which is off in this project |
+| 2 | Newest first; pull to refresh | **Load more spots** (fewer than 20 spots) |
+| 3 | Markers for every spot, preview card, detail | More than 20 spots |
+| 4 | Centred on GPS; pin moved by hand and confirmed | |
+| 5 | Camera photo replaced from the gallery; tags, budget, review, publish | |
+| 6 | Top of Feed and at the chosen point on the map, with its stored photo | |
+| 7 | Tag plus budget and text search, same results in Feed and Explore; filter kept after a restart; **No matching spots** | |
+| 8 | B liked, saved and commented on A's spot; all kept after a restart; **Liked spots** updated on like and unlike; share sheet had the place, caption and link | Sending to a real app |
+| 9 | Name, bio and photo changes shown on Profile, cards and comments; photo removed | |
+| 10 | B had no edit or delete controls on A's spot. A edited and deleted it; it left Feed and B's Saved list, with B's comment | |
+| 11 | Session, save, filter and profile kept after a force-stop and a device restart | |
+| Spot without a name | Published; shown as **Unnamed place** on the map | |
+| Deleted spot's photo | Removed from storage | |
+| Deny location | Message shown; manual pin worked | |
+| Cancel camera | Fields kept, no photo attached | Cancelling the gallery |
+| Repeated **Publish** taps | Three quick taps, one row | |
+| No internet on Feed, Explore, Saved, Profile | Error with retry on each, recovered once online; loaded spots stay under the **Could not update spots** banner | |
+| No internet while publishing | Clear error, no spot created, retry worked | Direct check for an orphaned photo |
+| No internet while saving a profile photo | Error shown, edits kept, retry worked | |
+| No internet while liking, saving, commenting | Like and save showed a message; nothing shown as saved; comment draft kept and posted once online | Reading the comment message on screen |
+| Expired session | Refresh token made invalid and the clock moved past expiry: the next action opened **Sign in**, nothing was saved, relaunch started signed out | Revoking from another device |
+| Empty feed | Not run: the project has spots | All |
+
+Part of the run sent the app's encrypted traffic through a relay on the computer while an emulator crash was investigated. The rest connected directly. The crashes came from the emulator's software renderer and stopped with `-gpu host`.
+
+## Release candidate preview record (#79)
 
 2026-12-22 · Outspot 1.0.0+1 · commit `b780c58` · Flutter 3.47.8 · Android 16 emulator (1080×2400), driven through adb
 
@@ -77,7 +110,7 @@ Two release APKs were installed:
 - **Preview** (`OUTSPOT_PREVIEW=true`, sample data) for the journey below. It was built just before `b780c58`; the only difference is a spacing fix on the map preview card. A later fix to failed profile-photo saves is covered by a widget test.
 - **Live configuration**, built with the documented command. `check_release.dart` passed. It installed as `outspot` 1.0.0 and started cleanly, but the project's Supabase address did not resolve. Sign-in showed a connection message and Feed showed **Something went wrong** with **Try again**.
 
-There were no app crashes or Flutter errors in the device log. "Preview" below means the interface passed with sample data. **Every case still needs a pass against the live project before sign-off.**
+There were no app crashes or Flutter errors in the device log. "Preview" below means the interface passed with sample data. The live results are in the [section above](#release-candidate-live-run-79), which supersedes the "Still open" columns here.
 
 | Case | Result on the preview APK | Still open |
 | --- | --- | --- |
